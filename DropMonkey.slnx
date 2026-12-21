@@ -11,9 +11,6 @@
   <Folder Name="/Source/">
     <Project Path="Source/DropMonkey.Shared.csproj" />
   </Folder>
-  <Folder Name="/Server/">
-    <Project Path="Server/DropMonkey.Scoreboard.csproj" />
-  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/DropMonkey.Tests.csproj" />
   </Folder>

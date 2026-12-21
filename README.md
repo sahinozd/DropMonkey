@@ -86,11 +86,12 @@ App identity, version and the scoreboard URL are set in
 ## World Scoreboard
 
 The original scoreboard ran on Azure Mobile Services, which Microsoft retired in
-2016. The new one is a small Azure Functions API in [Server](Server) that stores
-scores in Azure Table Storage. It costs a few cents a month at hobby scale. With
+2016. The new one is a small Cloudflare Worker in [Server](Server) that stores
+scores in a Cloudflare D1 database. It runs on Cloudflare's free plan. With
 no scoreboard URL configured, the game keeps scores locally only.
 
-See the [scoreboard guide](docs/SCOREBOARD.md) to deploy it in one command.
+See the [scoreboard guide](docs/SCOREBOARD.md) for how it works, how it is
+secured, and how to deploy it with one command.
 
 ## Development
 
@@ -103,7 +104,7 @@ dotnet test .\Tests\DropMonkey.Tests.csproj
 | --- | --- |
 | [Source](Source) | Shared gameplay, procedural art, input, saving and scoreboard client |
 | [Platforms](Platforms) | Windows and Android hosts |
-| [Server](Server) | World scoreboard API (Azure Functions + Table Storage) |
+| [Server](Server) | World scoreboard API (Cloudflare Worker + D1) |
 | [Content](Content) | Fonts, sounds and content pipeline |
 | [Artwork](Artwork) | Icon master and the original 2014 artwork |
 | [Resources](Resources) | App identity, icons and launch resources |

@@ -1,0 +1,19 @@
+{
+  "name": "dropmonkey-scoreboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc",
+    "dev": "wrangler dev",
+    "migrate": "wrangler d1 migrations apply dropmonkey-scores --remote",
+    "deploy": "wrangler deploy"
+  },
+  "engines": { "node": ">=22.18" },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.0.0"
+  }
+}

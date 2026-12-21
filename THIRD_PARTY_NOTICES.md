@@ -92,15 +92,18 @@ release-compliance audit or a substitute for the original licenses.
 
 ## Scoreboard Server
 
-The optional Azure Functions app in `Server` uses these packages, all under the
-[MIT License](https://licenses.nuget.org/MIT). They are not part of the game packages.
+The optional Cloudflare Worker in `Server` is not part of the game packages. Its
+development tools, all under the MIT or Apache-2.0 licenses, are pinned in
+`Server/package-lock.json`.
 
-| Package | Declared version | Purpose |
-| --- | --- | --- |
-| [Microsoft.Azure.Functions.Worker](https://www.nuget.org/packages/Microsoft.Azure.Functions.Worker) | 2.* | Functions isolated worker |
-| [Microsoft.Azure.Functions.Worker.Sdk](https://www.nuget.org/packages/Microsoft.Azure.Functions.Worker.Sdk) | 2.* | Functions build tooling |
-| [Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore](https://www.nuget.org/packages/Microsoft.Azure.Functions.Worker.Extensions.Http.AspNetCore) | 2.* | HTTP triggers |
-| [Azure.Data.Tables](https://www.nuget.org/packages/Azure.Data.Tables) | 12.* | Score storage |
+| Package | Declared version | License | Purpose |
+| --- | --- | --- | --- |
+| [wrangler](https://www.npmjs.com/package/wrangler) | ^4 | MIT OR Apache-2.0 | Build, local dev and deploy |
+| [@cloudflare/workers-types](https://www.npmjs.com/package/@cloudflare/workers-types) | ^4 | MIT OR Apache-2.0 | Type definitions |
+| [typescript](https://www.npmjs.com/package/typescript) | ^5.9 | Apache-2.0 | Type checking |
+| [@types/node](https://www.npmjs.com/package/@types/node) | ^24 | MIT | Type definitions for tests |
+
+The Worker uses no runtime dependencies.
 
 ## Test Dependencies
 

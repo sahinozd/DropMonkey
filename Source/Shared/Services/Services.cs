@@ -90,7 +90,16 @@ public sealed class ScoreboardClient
     {
         try
         {
-            return _http == null ? null : await _http.GetFromJsonAsync<ScoreList>($"api/scores?player={Uri.EscapeDataString(playerId)}", Json);
+            if (_http == null)
+            {
+                return null;
+            }
+
+            // The player id is a secret token, so it goes in a header, never in the URL.
+            using var request = new HttpRequestMessage(HttpMethod.Get, "api/scores");
+            request.Headers.Add("X-Player-Id", playerId);
+            using HttpResponseMessage response = await _http.SendAsync(request);
+            return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<ScoreList>(Json) : null;
         }
         catch (Exception)
         {

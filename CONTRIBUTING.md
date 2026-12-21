@@ -49,7 +49,7 @@ builds and content generation.
 - Validate keyboard menus and mobile controls when changing shared input/UI.
 - Keep simulation in updates rather than making gameplay depend on rendering.
 - State which devices/platforms were actually tested. A build is not a device
-  playtest. Test scoreboard changes against a local Functions host.
+  playtest. Test scoreboard changes with `npm test` and `npm run dev` in `Server`.
 
 ## Artwork, Audio and Licensing
 

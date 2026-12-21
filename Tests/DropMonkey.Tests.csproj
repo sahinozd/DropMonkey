@@ -20,8 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Source\DropMonkey.Shared.csproj" />
-    <!-- The server's validation rules, compiled in directly so the tests need no Functions host. -->
-    <Compile Include="..\Server\ScoreRules.cs" Link="Server\ScoreRules.cs" />
   </ItemGroup>
 
 </Project>
