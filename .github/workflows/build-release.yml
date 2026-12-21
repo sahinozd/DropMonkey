@@ -112,6 +112,35 @@ jobs:
       - name: Name the APK
         run: cp Platforms/Android/bin/Release/net11.0-android/com.SahinOzdemir.DropMonkey-Signed.apk DropMonkey-android.apk
 
+      # The original app was signed with an older key. Re-sign with key rotation: the release key
+      # signs (APK Signature Scheme v3) together with a proof that the original key hands over to
+      # it, so this APK installs over the original app. Android 7 and 8 get the original signature.
+      - name: Rotate from the original signing key
+        env:
+          OLD_KEYSTORE_BASE64: ${{ secrets.ANDROID_OLD_KEYSTORE_BASE64 }}
+          OLD_KEY_ALIAS: ${{ secrets.ANDROID_OLD_KEY_ALIAS }}
+          OLD_PW: ${{ secrets.ANDROID_OLD_KEYSTORE_PASSWORD }}
+          NEW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NEW_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$OLD_KEYSTORE_BASE64" ] || [ ! -f "$RUNNER_TEMP/release.keystore" ]; then
+            echo "No original key in the secrets: keeping the release key signature only"
+            exit 0
+          fi
+          old="$RUNNER_TEMP/original.keystore"
+          new="$RUNNER_TEMP/release.keystore"
+          echo "$OLD_KEYSTORE_BASE64" | base64 --decode > "$old"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" rotate --out "$RUNNER_TEMP/lineage" \
+            --old-signer --ks "$old" --ks-key-alias "$OLD_KEY_ALIAS" --ks-pass env:OLD_PW --key-pass env:OLD_PW \
+            --new-signer --ks "$new" --ks-key-alias "$NEW_KEY_ALIAS" --ks-pass env:NEW_PW --key-pass env:NEW_PW
+          "$apksigner" sign --ks "$old" --ks-key-alias "$OLD_KEY_ALIAS" --ks-pass env:OLD_PW --key-pass env:OLD_PW \
+            --next-signer --ks "$new" --ks-key-alias "$NEW_KEY_ALIAS" --ks-pass env:NEW_PW --key-pass env:NEW_PW \
+            --lineage "$RUNNER_TEMP/lineage" --rotation-min-sdk-version 28 --out rotated.apk DropMonkey-android.apk
+          mv rotated.apk DropMonkey-android.apk
+          rm -f "$old"
+          "$apksigner" verify --print-certs DropMonkey-android.apk | grep -E 'v2 scheme|v3 scheme|DN:'
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:

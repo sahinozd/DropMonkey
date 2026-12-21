@@ -87,13 +87,14 @@ dotnet build .\Platforms\Android\DropMonkey.Android.csproj -p:ApplicationId=com.
 App identity, version and the scoreboard URL are set in
 [Resources/Identity.props](Resources/Identity.props).
 
-The release workflow signs the APK with a keystore kept in three repository
+The release workflow signs the APK with the release key in three repository
 secrets: `ANDROID_KEYSTORE_BASE64` (the keystore file, base64-encoded),
-`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Every release must be signed
-with the same key, or Android refuses to install it over the previous one.
-Without these secrets the workflow still builds an APK, but signs it with a
-throwaway debug key. The 2026 remaster uses a new key, so a 2014 install has to
-be removed before installing it.
+`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Without them it signs with
+a throwaway debug key. The original 2014 app was signed with an older key,
+kept in `ANDROID_OLD_KEYSTORE_BASE64`, `ANDROID_OLD_KEYSTORE_PASSWORD` and
+`ANDROID_OLD_KEY_ALIAS`. With those set, the workflow adds a key rotation
+(APK Signature Scheme v3 lineage), so the APK installs as an update over the
+original app. Every release must keep using these same keys.
 
 ## World Scoreboard
 
