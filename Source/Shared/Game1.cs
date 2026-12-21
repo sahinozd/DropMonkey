@@ -185,6 +185,8 @@ public sealed class Game1 : Game
         bool inRun = Screen is Screen.Ready or Screen.Playing or Screen.Paused;
         _scenery.Depth = MathHelper.Lerp(_scenery.Depth, inRun || Screen is Screen.Crashed or Screen.GameOver ? _run.Depth : 0, dt * 2);
         _scenery.Rush = Screen == Screen.Playing ? 0.45f + (_run.Depth * 0.55f) : 0;
+        float pan = Screen is Screen.Ready or Screen.Playing or Screen.Crashed ? _run.MonkeyX - (DropRun.Width / 2) : 0;
+        _scenery.Pan += (pan - _scenery.Pan) * (1 - MathF.Exp(-6 * dt));
         _scenery.Update(dt, Screen switch { Screen.Playing => _run.Speed * _run.TimeScale, Screen.Paused => 0, Screen.Crashed => 60, _ => 150 });
         _sound.Ambience(Screen is Screen.Ready or Screen.Playing, _run.Depth);
         base.Update(gameTime);
@@ -308,7 +310,7 @@ public sealed class Game1 : Game
                     BeginNameEntry();
                 }
 
-                _scroll = Math.Clamp(_scroll - (_input.Down ? _input.Delta.Y : 0) - (_input.Wheel * 50), 0, Math.Max(0, ((_scores?.Top.Count ?? 0) * 44) - 520));
+                _scroll = Math.Clamp(_scroll - (_input.Down ? _input.Delta.Y : 0) - (_input.Wheel * 50), 0, Math.Max(0, ((_scores?.Top.Count ?? 0) * 44) - 470));
                 break;
 
             case Screen.About:
@@ -827,10 +829,33 @@ public sealed class Game1 : Game
         }
         else
         {
+            // Outside the top 100: pin the player's own rank to the bottom of the panel.
+            bool pinned = _scores!.MyRank is int mine && !_scores.Top.Any(e => e.Me);
+            float bottom = panel.Bottom - (pinned ? 80 : 30);
+            if (pinned)
+            {
+                float py = panel.Bottom - 40;
+                _art.Rect(_sb, panel.X + 12, py - 22, panel.Width - 24, 44, Art.Yellow * 0.7f);
+                Left($"{_scores.MyRank}.", panel.X + 30, py);
+                Left(string.IsNullOrEmpty(_save.Name) ? "YOU" : _save.Name, panel.X + 140, py);
+                string mineText = $"{_save.Best} PTS";
+                Left(mineText, panel.Right - 30 - _art.Measure(mineText, 4).X, py);
+            }
+
+            float content = _scores.Top.Count * 44;
+            float view = bottom - panel.Y - 30;
+            if (content > view)
+            {
+                float bar = Math.Max(40, view * view / content);
+                float at = panel.Y + 30 + ((view - bar) * (_scroll / Math.Max(1, content - view)));
+                _art.Rect(_sb, panel.Right - 16, panel.Y + 30, 6, view, Art.Navy * 0.12f);
+                _art.Rect(_sb, panel.Right - 16, at, 6, bar, Art.Navy * 0.5f);
+            }
+
             foreach (ScoreEntry entry in _scores!.Top)
             {
                 float y = panel.Y + 50 + ((entry.Rank - 1) * 44) - _scroll;
-                if (y < panel.Y + 30 || y > panel.Bottom - 30)
+                if (y < panel.Y + 30 || y > bottom)
                 {
                     continue;
                 }

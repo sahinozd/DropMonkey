@@ -28,6 +28,8 @@ public sealed class Scenery
     private static readonly float[] CloudSpeeds = [0.1f, 0.35f, 1.4f];
     private static readonly float[] CloudScales = [0.4f, 0.7f, 1.3f];
     private static readonly float[] LineSpeeds = [1.3f, 2.2f, 3.4f];
+    private static readonly float[] CloudPans = [0.08f, 0.25f, 0.65f];
+    private static readonly float[] LinePans = [0.12f, 0.3f, 0.75f];
 
     private readonly Random _random = new(7);
     private readonly List<Cloud> _clouds = [];
@@ -61,6 +63,10 @@ public sealed class Scenery
 
     /// <summary>0 at the start of a run, 1 at full speed: drives the sky color.</summary>
     public float Depth { get; set; }
+
+    /// <summary>Horizontal camera offset (the monkey's distance from the middle): layers shift
+    /// against it, far layers a little and near layers a lot, for parallax.</summary>
+    public float Pan { get; set; }
 
     /// <summary>Strength of the speed lines, from 0 to 1.</summary>
     public float Rush { get; set; }
@@ -149,7 +155,7 @@ public sealed class Scenery
 
         float night = Math.Clamp((Depth - 0.55f) / 0.4f, 0, 1);
         float day = 1 - night;
-        var sun = new Vector2(DropRun.Width - 110, 120 + (Depth * 260));
+        var sun = new Vector2(DropRun.Width - 110 - (Pan * 0.04f), 120 + (Depth * 260));
         for (int r = 0; r < 12; r++)
         {
             float a = (time * 0.08f) + (r * MathF.Tau / 12);
@@ -164,10 +170,10 @@ public sealed class Scenery
             foreach (Vector3 s in _stars)
             {
                 float twinkle = 0.4f + (0.6f * MathF.Abs(MathF.Sin((time * 1.5f) + s.Z)));
-                art.Disc(sb, new Vector2(s.X, s.Y), 1.5f + (s.Z / 5), Color.White * night * twinkle);
+                art.Disc(sb, new Vector2(WrapX(s.X - (Pan * 0.03f), 0), s.Y), 1.5f + (s.Z / 5), Color.White * night * twinkle);
                 if (s.Z > 9.3f)
                 {
-                    art.Sparkle(sb, new Vector2(s.X, s.Y), 6 * twinkle, Color.White * night * twinkle);
+                    art.Sparkle(sb, new Vector2(WrapX(s.X - (Pan * 0.03f), 0), s.Y), 6 * twinkle, Color.White * night * twinkle);
                 }
             }
         }
@@ -216,8 +222,8 @@ public sealed class Scenery
         float alpha = (0.22f + (layer * 0.16f)) * rush;
         foreach (Vector4 l in _lines.Where(l => (int)l.W == layer))
         {
-            var top = new Vector2(l.X, l.Y);
-            var end = new Vector2(l.X, l.Y + l.Z);
+            var top = new Vector2(WrapX(l.X - (Pan * LinePans[layer]), 0), l.Y);
+            var end = top + new Vector2(0, l.Z);
             art.Line(sb, top, end, width * 2.2f, Color.White * alpha * 0.35f);
             art.Line(sb, top + new Vector2(0, l.Z * 0.15f), end, width, Color.White * alpha);
         }
@@ -233,7 +239,7 @@ public sealed class Scenery
         Color tint = Color.Lerp(Color.White, new Color(150, 160, 220), night);
         foreach (Cloud c in _clouds.Where(c => c.Layer == layer))
         {
-            sb.Draw(c.Large ? art.CloudLarge : art.CloudSmall, new Vector2(c.X, c.Y), null, tint * alpha, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
+            sb.Draw(c.Large ? art.CloudLarge : art.CloudSmall, new Vector2(WrapX(c.X - (Pan * CloudPans[layer]), 500), c.Y), null, tint * alpha, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
         }
     }
 
@@ -246,12 +252,19 @@ public sealed class Scenery
 
         for (int b = 0; b < 4; b++)
         {
-            var at = _flock + new Vector2(-b * 46, (b % 2 * 26) + (b * 8));
+            var at = _flock - new Vector2(Pan * 0.1f, 0) + new Vector2(-b * 46, (b % 2 * 26) + (b * 8));
             float flap = MathF.Sin((time * 9) + b) * 8;
             Color c = new Color(30, 50, 90) * 0.65f * day;
             art.Line(sb, at, at + new Vector2(-16, -8 + flap), 4, c);
             art.Line(sb, at, at + new Vector2(16, -8 + flap), 4, c);
         }
+    }
+
+    // Keeps a shifted x on screen by wrapping it around; margin allows for wide sprites.
+    private static float WrapX(float x, float margin)
+    {
+        float span = DropRun.Width + (2 * margin);
+        return ((((x + margin) % span) + span) % span) - margin;
     }
 
     private float Rand(float min, float max) => min + (_random.NextSingle() * (max - min));
