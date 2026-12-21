@@ -33,7 +33,7 @@
     <Version>$(ApplicationDisplayVersion)</Version>
 
     <!-- Global scoreboard API base URL (see docs/SCOREBOARD.md), e.g. https://dropmonkey-scores.you.workers.dev. Empty = local scores only. -->
-    <ScoreboardUrl></ScoreboardUrl>
+    <ScoreboardUrl>https://dropmonkey-scores.dropmonkey-scoreboard.workers.dev</ScoreboardUrl>
 
   </PropertyGroup>
 

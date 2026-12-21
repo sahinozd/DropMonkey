@@ -11,7 +11,7 @@ enabled = true
 binding = "DB"
 database_name = "dropmonkey-scores"
 # Paste the id printed by `npx wrangler d1 create dropmonkey-scores`. It is not a secret.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f2acc118-87ec-41e4-a8a9-eaa4ff7e3dac"
 migrations_dir = "migrations"
 
 # Per-IP limits, counted per Cloudflare location.
