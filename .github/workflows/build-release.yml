@@ -42,11 +42,22 @@ jobs:
         run: Compress-Archive -Path publish\* -DestinationPath DropMonkey-win-x64.zip
         shell: pwsh
 
+      # Unsigned MSIX for the Microsoft Store (the Store signs it). Version major.minor.run.0
+      # always increases, as the Store requires.
+      - name: Build Microsoft Store package
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '2.0' }
+          $parts = $v.Split('.')
+          ./Tools/BuildMsix.ps1 -PublishDir publish -Version "$($parts[0]).$($parts[1]).$env:GITHUB_RUN_NUMBER.0" -Output DropMonkey-win-x64.msix
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
           name: DropMonkey-win-x64
-          path: DropMonkey-win-x64.zip
+          path: |
+            DropMonkey-win-x64.zip
+            DropMonkey-win-x64.msix
 
   android:
     name: Android
@@ -194,4 +205,5 @@ jobs:
           files: |
             DropMonkey-win-x64.zip
             DropMonkey-android.apk
+            DropMonkey-win-x64.msix
           generate_release_notes: true

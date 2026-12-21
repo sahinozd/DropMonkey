@@ -35,6 +35,11 @@
     <!-- Global scoreboard API base URL (see docs/SCOREBOARD.md), e.g. https://dropmonkey-scores.you.workers.dev. Empty = local scores only. -->
     <ScoreboardUrl>https://dropmonkey-scores.dropmonkey-scoreboard.workers.dev</ScoreboardUrl>
 
+    <!-- Microsoft Store identity, from Partner Center: Product management > Product identity. Used by Tools/BuildMsix.ps1. -->
+    <StoreIdentityName>60992SahinOzdemir.DropMonkey</StoreIdentityName>
+    <StorePublisher>CN=A05355E1-C54B-40E0-A40A-E1A01DE9446D</StorePublisher>
+    <StorePublisherDisplayName>Sahin Ozdemir</StorePublisherDisplayName>
+
   </PropertyGroup>
 
 </Project>

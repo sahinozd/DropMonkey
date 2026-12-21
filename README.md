@@ -74,6 +74,11 @@ dotnet restore .\Content\Content.csproj
 dotnet run --project .\Platforms\DesktopGL\DropMonkey.DesktopGL.csproj
 ```
 
+For the Microsoft Store, [Tools/BuildMsix.ps1](Tools/BuildMsix.ps1) packs a published
+build into an unsigned MSIX with the Store identity from
+[Resources/Identity.props](Resources/Identity.props); the Store signs it on submission.
+The release workflow builds `DropMonkey-win-x64.msix` this way.
+
 ### Android
 
 Requires Android 7.0 / API 24 or newer. Set `JAVA_HOME` and `ANDROID_HOME` to
