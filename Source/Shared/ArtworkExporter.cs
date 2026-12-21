@@ -60,6 +60,12 @@ internal static class ArtworkExporter
             using var file = File.Create(Path.Combine(root, "docs", "images", $"{name}.png"));
             using RenderTarget2D small = Render(device, sb, 384, 640, 768, s => s.Draw(game.SceneTarget, Vector2.Zero, Color.White));
             small.SaveAsPng(file, 384, 640);
+
+            // Store screenshots: Microsoft Store needs 1366 pixels on the long side, Google Play 1080 wide.
+            Directory.CreateDirectory(Path.Combine(root, "Artwork", "Store"));
+            using var storeFile = File.Create(Path.Combine(root, "Artwork", "Store", $"{name}.png"));
+            using RenderTarget2D large = Render(device, sb, 1080, 1800, 768, s => s.Draw(game.SceneTarget, Vector2.Zero, Color.White));
+            large.SaveAsPng(storeFile, 1080, 1800);
         }
 
         device.SetRenderTarget(null);
