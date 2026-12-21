@@ -40,6 +40,9 @@
     <StoreDisplayName>Drop Monkey Remastered</StoreDisplayName>
     <StorePublisher>CN=A05355E1-C54B-40E0-A40A-E1A01DE9446D</StorePublisher>
     <StorePublisherDisplayName>Sahin Ozdemir</StorePublisherDisplayName>
+    <StoreDescription>Steer a falling monkey through the gaps, grab bananas and power-ups, and top the world scoreboard.</StoreDescription>
+    <!-- The scoreboard needs internet access. -->
+    <StoreInternetClient>true</StoreInternetClient>
 
   </PropertyGroup>
 

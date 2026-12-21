@@ -33,7 +33,7 @@ Add-Type -AssemblyName System.Drawing
 $assets = Join-Path $publish 'StoreAssets'
 New-Item -ItemType Directory -Force $assets | Out-Null
 $icon = [System.Drawing.Image]::FromFile((Join-Path $root 'Artwork/AppIconMaster.png'))
-$sky = [System.Drawing.Color]::FromArgb(40, 120, 232)
+$sky = [System.Drawing.ColorTranslator]::FromHtml($(if ($p.StoreTileColor) { $p.StoreTileColor } else { '#2878E8' }))
 $logos = @{ 'StoreLogo' = @(50, 50); 'Square44x44Logo' = @(44, 44); 'Square71x71Logo' = @(71, 71); 'Square150x150Logo' = @(150, 150); 'Square310x310Logo' = @(310, 310); 'Wide310x150Logo' = @(310, 150) }
 foreach ($logo in $logos.GetEnumerator()) {
     $w = $logo.Value[0]; $h = $logo.Value[1]
@@ -49,7 +49,8 @@ foreach ($logo in $logos.GetEnumerator()) {
 }
 $icon.Dispose()
 
-$description = 'Steer a falling monkey through the gaps, grab bananas and power-ups, and top the world scoreboard.'
+$description = if ($p.StoreDescription) { $p.StoreDescription } else { $p.ApplicationTitle }
+$internet = if ($p.StoreInternetClient -eq 'true') { '    <Capability Name="internetClient" />' + [Environment]::NewLine } else { '' }
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -77,8 +78,7 @@ $manifest = @"
     </Application>
   </Applications>
   <Capabilities>
-    <Capability Name="internetClient" />
-    <rescap:Capability Name="runFullTrust" />
+$internet    <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 </Package>
 "@
