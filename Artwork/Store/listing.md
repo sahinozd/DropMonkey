@@ -9,7 +9,7 @@ Drop Monkey Remastered
 
 ## Short Description (Google Play, max 80 characters)
 
-Steer a falling monkey through the gaps, grab bananas and top the world board!
+Dive through the gaps, grab bananas, beat the daily drop, top the world board!
 
 ## Description
 
@@ -19,27 +19,42 @@ animations and a world scoreboard.
 A helmeted monkey is diving through the sky. Drag left and right to steer him through the gaps in
 the floors that rush past. Miss a gap and it's game over. How deep can you fall?
 
-- Fall through four zones, each with its own floors: Brick Sky, Jungle, Ice Peaks and Golden Night.
-- Grab bananas in a row to build a combo; golden bananas are worth even more.
-- Catch power-ups: a shield that smashes through a floor, a banana magnet and slow motion.
-- Squeeze through a gap right at its edge for a Close Call bonus.
-- Watch the sky turn from day to sunset to a starry night as you fall faster and faster.
+- Dive to fall faster for bonus points, or brake to line up a tricky gap.
+- Grab ten bananas in a row to start Banana Fever: double points, and you smash through everything.
+- Deeper down, floors slide, stop and go, close in, bounce you back or crumble, and some hide a
+  narrow second gap with a golden banana underneath. Watch out for birds and falling coconuts!
+- Catch power-ups: a shield, a banana magnet, slow motion, a tiny monkey and banana rain.
+- Fall through Brick Sky, Jungle, Ice Peaks and Golden Night as the sky turns from day to a
+  starry night, and the zones keep coming for as long as you last.
+- Complete missions to earn bananas and unlock six helmet skins.
+- Play the Daily Drop: the same fall for everyone, every day, with its own scoreboard.
+- Track your runs, bananas, best combo and deepest fall on the stats screen.
 - Put your name on the world scoreboard and see how you rank against everyone else.
 
 Free, with no ads, no accounts and no in-app purchases.
 
+## What's New in 2.2 (Microsoft Store "What's new", Google Play release notes, max 500 characters)
+
+Big update! Dive and brake, Banana Fever, new floors that bounce, crumble, close in and hide a
+second gap, birds and coconuts, tiny monkey and banana rain power-ups, missions, six helmet skins,
+a stats screen, and the Daily Drop with its own scoreboard. Phones now vibrate on crashes and
+power-ups. The scoreboards start fresh for this version.
+
 ## Features (Microsoft Store, one per line)
 
 Endless falling arcade action with one-finger or mouse steering
-Four zones with their own look: Brick Sky, Jungle, Ice Peaks and Golden Night
-Banana combos, golden bananas and Close Call bonuses
-Power-ups: shield, banana magnet and slow motion
+Dive for bonus points or brake to line up a gap
+Banana combos, Banana Fever, golden bananas and Close Call bonuses
+Floors that slide, bounce, crumble and close in, plus birds and coconuts
+Power-ups: shield, banana magnet, slow motion, tiny monkey and banana rain
+Missions and six unlockable helmet skins
+Daily Drop: the same fall for everyone each day, with its own board
 World scoreboard with your name
 Free, no ads, no in-app purchases
 
 ## Search Terms (Microsoft Store, up to 7)
 
-monkey, arcade, falling, endless, banana, casual, retro
+monkey, arcade, falling, endless, banana, daily challenge, casual
 
 ## Category
 
