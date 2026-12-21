@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 [xml] $props = Get-Content (Join-Path $root 'Resources/Identity.props')
 $p = $props.Project.PropertyGroup
-foreach ($name in 'StoreIdentityName', 'StorePublisher', 'StorePublisherDisplayName') {
+foreach ($name in 'StoreIdentityName', 'StoreDisplayName', 'StorePublisher', 'StorePublisherDisplayName') {
     if (-not $p.$name) { throw "$name is not set in Resources/Identity.props" }
 }
 
@@ -58,7 +58,7 @@ $manifest = @"
          IgnorableNamespaces="uap rescap">
   <Identity Name="$($p.StoreIdentityName)" Publisher="$($p.StorePublisher)" Version="$Version" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>$($p.ApplicationTitle)</DisplayName>
+    <DisplayName>$($p.StoreDisplayName)</DisplayName>
     <PublisherDisplayName>$($p.StorePublisherDisplayName)</PublisherDisplayName>
     <Logo>StoreAssets\StoreLogo.png</Logo>
   </Properties>
@@ -70,7 +70,7 @@ $manifest = @"
   </Resources>
   <Applications>
     <Application Id="App" Executable="$exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="$($p.ApplicationTitle)" Description="$description" BackgroundColor="transparent"
+      <uap:VisualElements DisplayName="$($p.StoreDisplayName)" Description="$description" BackgroundColor="transparent"
                           Square150x150Logo="StoreAssets\Square150x150Logo.png" Square44x44Logo="StoreAssets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="StoreAssets\Wide310x150Logo.png" Square71x71Logo="StoreAssets\Square71x71Logo.png" Square310x310Logo="StoreAssets\Square310x310Logo.png" ShortName="$($p.ApplicationTitle)" />
       </uap:VisualElements>
