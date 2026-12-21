@@ -35,12 +35,62 @@ public class MainActivity : AndroidGameActivity
         _view = _game.Services.GetService(typeof(View)) as View;
 
         SetContentView(_view);
+        HideSystemBars();
         if (System.OperatingSystem.IsAndroidVersionAtLeast(33))
         {
             _backCallback = new BackCallback(_game);
             OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, _backCallback);
         }
         _game.Run();
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus)
+        {
+            HideSystemBars();
+        }
+    }
+
+    /// <summary>
+    /// Plays edge to edge: hides the status and navigation bars (a swipe from the edge shows
+    /// them for a moment) and draws behind the camera cutout, keeping the score below it.
+    /// </summary>
+    private void HideSystemBars()
+    {
+        Window window = Window!;
+        if (System.OperatingSystem.IsAndroidVersionAtLeast(28))
+        {
+            WindowManagerLayoutParams attributes = window.Attributes!;
+            attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.ShortEdges;
+            window.Attributes = attributes;
+        }
+
+        if (System.OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            if (!System.OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                // From Android 15 every window is edge to edge.
+                window.SetDecorFitsSystemWindows(false);
+            }
+
+            IWindowInsetsController controller = window.InsetsController!;
+            controller.Hide(WindowInsets.Type.SystemBars());
+            controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+        }
+        else
+        {
+#pragma warning disable CA1422 // The replacement above needs Android 11.
+            window.DecorView.SystemUiFlags = (SystemUiFlags.ImmersiveSticky | SystemUiFlags.Fullscreen |
+                SystemUiFlags.HideNavigation | SystemUiFlags.LayoutStable | SystemUiFlags.LayoutFullscreen | SystemUiFlags.LayoutHideNavigation);
+#pragma warning restore CA1422
+        }
+
+        if (System.OperatingSystem.IsAndroidVersionAtLeast(28) && window.DecorView.RootWindowInsets?.DisplayCutout is DisplayCutout cutout)
+        {
+            _game.SafeTop = cutout.SafeInsetTop;
+        }
     }
 
     /// <summary>

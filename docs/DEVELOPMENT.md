@@ -48,7 +48,11 @@ device playtest. Keep development installs in the isolated test package.
 All rules live in [DropRun](../Source/Shared/Gameplay/DropRun.cs). It has no
 rendering or input code, so the tests can drive it directly.
 
-- The game uses the original 768x1280 portrait screen. Other window sizes are letterboxed.
+- The game is 768 wide and grows from the original 1280 up to 1800 tall to fill taller screens.
+  Menus keep the 768x1280 layout, centered. The playfield's bottom edge stays at the bottom of
+  the screen, so tall phones show more of the fall above the monkey but not more ahead of it.
+  Wider shapes are letterboxed. On Android the game hides the system bars and keeps the score
+  below the camera cutout.
   The monkey stays at a fixed height while floors and bananas rise towards it.
 - Floors are 540 pixels apart. The fall starts at 360 px/s and gains 12 px/s
   per floor, up to 1200 px/s.

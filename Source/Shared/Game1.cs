@@ -53,6 +53,8 @@ public sealed class Game1 : Game
     private SaveData _save = null!;
     private DropRun _run = new(1);
     private Rectangle _viewport;
+    private int _h = H;
+    private Vector2 _shakeOffset;
     private float _time;
     private float _stateTime;
     private float _shake;
@@ -119,6 +121,20 @@ public sealed class Game1 : Game
 
     internal RenderTarget2D SceneTarget => _target;
 
+    /// <summary>Height of the top strip the camera cutout or status bar covers, in screen pixels.
+    /// The Android host sets it; the score is drawn below it.</summary>
+    public float SafeTop { get; set; }
+
+    // The screen is 768 wide and as tall as the display's shape needs: 1280 (the original 3:5
+    // screen) up to 1800. The playfield keeps its bottom edge at the bottom of the screen, so
+    // tall screens show more of the fall above the monkey, not more ahead. Menus stay on the
+    // 768x1280 layout, centered.
+    private float Lift => _h - H;
+
+    private float MenuY => Lift / 2;
+
+    private float HudTop => SafeTop * W / Math.Max(1, _viewport.Width);
+
     /// <summary>Asks the game to go back one screen, from the Android Back button.</summary>
     public void RequestBackNavigation() => _backRequested = true;
 
@@ -148,7 +164,7 @@ public sealed class Game1 : Game
         _time += dt;
         _stateTime += dt;
         UpdateViewport();
-        _input.Update(p => (p - _viewport.Location.ToVector2()) * W / _viewport.Width, IsActive);
+        _input.Update(p => ((p - _viewport.Location.ToVector2()) * W / _viewport.Width) - new Vector2(0, MenuY), IsActive);
         bool back = _backRequested || _input.KeyPressed(Keys.Escape);
         _backRequested = false;
 
@@ -374,7 +390,7 @@ public sealed class Game1 : Game
                     _popups.Add(($"+{e.Points}" + (_run.Combo > 1 ? $" X{_run.Combo}" : ""), at - new Vector2(0, 40), gold ? Art.Gold : Art.Yellow, 0.9f));
                     break;
                 case RunEventKind.BananaMissed:
-                    _popups.Add(("COMBO LOST", new Vector2(C, 240), Color.White, 0.8f));
+                    _popups.Add(("COMBO LOST", new Vector2(C, 240 + HudTop - Lift), Color.White, 0.8f));
                     break;
                 case RunEventKind.PowerUp:
                     _sound.PowerUp();
@@ -416,7 +432,7 @@ public sealed class Game1 : Game
     private void StartRun()
     {
         _run = new DropRun();
-        Array.Fill(_trail, new Vector2(C, -200));
+        Array.Fill(_trail, new Vector2(C, -DropRun.MaxHeight));
         _popups.Clear();
         Go(Screen.Ready);
     }
@@ -549,9 +565,26 @@ public sealed class Game1 : Game
     private void UpdateViewport()
     {
         Rectangle b = GraphicsDevice.PresentationParameters.Bounds;
-        float scale = Math.Min(b.Width / (float)W, b.Height / (float)H);
-        int w = (int)(W * scale), h = (int)(H * scale);
+        int height = ExportDirectory != null || b.Width <= 0 ? H : Math.Clamp((int)MathF.Round(W * b.Height / (float)b.Width), H, (int)DropRun.MaxHeight);
+        if (height != _h)
+        {
+            _h = height;
+            _target.Dispose();
+            _target = new RenderTarget2D(GraphicsDevice, W, _h);
+        }
+
+        _scenery.Height = _h;
+        _scenery.WorldOffset = Lift;
+        float scale = Math.Min(b.Width / (float)W, b.Height / (float)_h);
+        int w = (int)(W * scale), h = (int)(_h * scale);
         _viewport = new Rectangle((b.Width - w) / 2, (b.Height - h) / 2, w, h);
+    }
+
+    // Restarts the sprite batch with everything moved down by dy, plus the screen shake.
+    private void Layer(float dy)
+    {
+        _sb.End();
+        _sb.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Matrix.CreateTranslation(_shakeOffset.X, _shakeOffset.Y + dy, 0));
     }
 
     /// <summary>Sets up a screen with a simulated run, for exported screenshots.</summary>
@@ -608,22 +641,25 @@ public sealed class Game1 : Game
         base.Draw(gameTime);
     }
 
-    /// <summary>Draws the current screen into the 768x1280 scene target.</summary>
+    /// <summary>Draws the current screen into the 768-wide scene target.</summary>
     internal void DrawScene()
     {
         GraphicsDevice.SetRenderTarget(_target);
-        Vector2 shake = _shake > 0 ? new Vector2(MathF.Sin(_time * 90), MathF.Cos(_time * 77)) * 20 * _shake * _shake : Vector2.Zero;
-        _sb.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Matrix.CreateTranslation(shake.X, shake.Y, 0));
+        _shakeOffset = _shake > 0 ? new Vector2(MathF.Sin(_time * 90), MathF.Cos(_time * 77)) * 20 * _shake * _shake : Vector2.Zero;
+        _sb.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Matrix.CreateTranslation(_shakeOffset.X, _shakeOffset.Y, 0));
         _scenery.DrawBack(_sb, _art, _time);
         switch (Screen)
         {
             case Screen.Menu:
+                Layer(MenuY);
                 DrawMenu();
                 break;
             case Screen.Scores:
+                Layer(MenuY);
                 DrawScores();
                 break;
             case Screen.About:
+                Layer(MenuY);
                 DrawAbout();
                 break;
             default:
@@ -631,19 +667,23 @@ public sealed class Game1 : Game
                 break;
         }
 
+        Layer(0);
         if (_editingName)
         {
+            _art.Rect(_sb, 0, 0, W, _h, Color.Black * 0.6f);
+            Layer(MenuY);
             DrawNameEntry();
+            Layer(0);
         }
 
         if (_fade > 0)
         {
-            _art.Rect(_sb, -40, -40, W + 80, H + 80, new Color(14, 40, 90) * _fade);
+            _art.Rect(_sb, -40, -40, W + 80, _h + 80, new Color(14, 40, 90) * _fade);
         }
 
         if (_flash > 0)
         {
-            _art.Rect(_sb, -40, -40, W + 80, H + 80, Color.White * (_flash * 0.5f));
+            _art.Rect(_sb, -40, -40, W + 80, _h + 80, Color.White * (_flash * 0.5f));
         }
 
         _sb.End();
@@ -657,7 +697,7 @@ public sealed class Game1 : Game
             return;
         }
 
-        var at = new Vector2(70, 90);
+        var at = new Vector2(70, 90 + HudTop);
         foreach ((int kind, float left, float total) in new[] { (0, _run.Shielded ? 1f : 0, 1f), (1, _run.MagnetTime, DropRun.MagnetSeconds), (2, _run.SlowTime, DropRun.SlowSeconds) })
         {
             if (left <= 0)
@@ -677,11 +717,12 @@ public sealed class Game1 : Game
         bool crashed = Screen is Screen.Crashed or Screen.GameOver;
         float monkeyY = Screen switch
         {
-            Screen.Ready => MathHelper.Lerp(-120, DropRun.MonkeyY, Math.Min(1, _stateTime / 0.6f)),
+            Screen.Ready => MathHelper.Lerp(-120 - Lift, DropRun.MonkeyY, Math.Min(1, _stateTime / 0.6f)),
             Screen.Crashed => DropRun.MonkeyY - (MathF.Sin(Math.Min(_stateTime, 1) * MathF.PI) * 90),
             _ => DropRun.MonkeyY,
         };
 
+        Layer(Lift);
         foreach (Banana b in _run.Bananas.Where(b => !b.Taken))
         {
             _art.BananaSprite(_sb, new Vector2(b.X, b.Y), _time, b.Golden);
@@ -717,28 +758,37 @@ public sealed class Game1 : Game
             _art.ShieldBubble(_sb, new Vector2(_run.MonkeyX, monkeyY), _time);
         }
 
+        Layer(0);
         _scenery.DrawFront(_sb, _art);
         if (_run.SlowTime > 0)
         {
-            _art.Rect(_sb, 0, 0, W, H, new Color(120, 80, 255) * 0.14f * Math.Min(1, _run.SlowTime));
+            _art.Rect(_sb, 0, 0, W, _h, new Color(120, 80, 255) * 0.14f * Math.Min(1, _run.SlowTime));
         }
 
         DrawPowerTimers();
 
+        Layer(Lift);
         foreach ((string text, Vector2 at, Color color, float life) in _popups)
         {
             _art.Text(_sb, text, at, 5, color * Math.Min(1, life * 3));
         }
 
+        Layer(0);
         if (Screen is Screen.Playing or Screen.Paused or Screen.Crashed)
         {
-            _art.Text(_sb, _run.Score.ToString(), new Vector2(C, 100), 12 * (1 + (_scorePop * 0.35f)), Color.White);
+            _art.Text(_sb, _run.Score.ToString(), new Vector2(C, 100 + HudTop), 12 * (1 + (_scorePop * 0.35f)), Color.White);
             if (_run.Combo > 1)
             {
-                _art.Text(_sb, $"BANANA COMBO X{_run.Combo}", new Vector2(C, 180), 4, Art.Yellow);
+                _art.Text(_sb, $"BANANA COMBO X{_run.Combo}", new Vector2(C, 180 + HudTop), 4, Art.Yellow);
             }
         }
 
+        if (Screen == Screen.Paused)
+        {
+            _art.Rect(_sb, 0, 0, W, _h, Color.Black * 0.45f);
+        }
+
+        Layer(MenuY);
         if (_banner > 0)
         {
             float pop = Math.Min(1, (2.2f - _banner) * 6);
@@ -754,7 +804,6 @@ public sealed class Game1 : Game
         }
         else if (Screen == Screen.Paused)
         {
-            _art.Rect(_sb, 0, 0, W, H, Color.Black * 0.45f);
             _art.Text(_sb, "PAUSED", new Vector2(C, 600), 13, Color.White);
             _art.Text(_sb, "TAP TO CONTINUE", new Vector2(C, 720), 5, Color.White);
         }
@@ -902,7 +951,6 @@ public sealed class Game1 : Game
 
     private void DrawNameEntry()
     {
-        _art.Rect(_sb, 0, 0, W, H, Color.Black * 0.6f);
         _art.Panel(_sb, new Rectangle(70, 380, 628, 450));
         _art.Text(_sb, "YOUR NAME", new Vector2(C, 460), 7, Art.Navy, false);
         _art.Frame(_sb, NameBox, Color.White, Color.White);

@@ -50,11 +50,15 @@ public sealed class Banana
 /// <summary>
 /// One fall, independent of rendering and input: the monkey stays at a fixed height while
 /// floors and bananas rise towards it. Coordinates are in the 768x1280 virtual screen of the original game.
+/// Taller screens show more of the fall above that screen (negative y), never more below it, so
+/// every screen sees the same distance ahead.
 /// </summary>
 public sealed class DropRun
 {
     public const float Width = 768;
     public const float Height = 1280;
+    public const float MaxHeight = 1800;
+    public const float CullY = -(MaxHeight - Height) - 200;
     public const float MonkeyY = 380;
     public const float HitHalfWidth = 32;
     public const float HitHalfHeight = 40;
@@ -163,9 +167,9 @@ public sealed class DropRun
         CheckPowerUps();
         CheckFloors();
 
-        Floors.RemoveAll(f => f.Y < -200);
-        Bananas.RemoveAll(b => b.Y < -200);
-        PowerUps.RemoveAll(p => p.Y < -200 || p.Taken);
+        Floors.RemoveAll(f => f.Y < CullY);
+        Bananas.RemoveAll(b => b.Y < CullY);
+        PowerUps.RemoveAll(p => p.Y < CullY || p.Taken);
         if (Floors[^1].Y < Height + 100)
         {
             SpawnFloor(Floors[^1].Y + FloorSpacing);

@@ -46,20 +46,27 @@ public sealed class Scenery
         {
             for (int i = 0; i < (layer == 2 ? 2 : 7 - (layer * 2)); i++)
             {
-                _clouds.Add(new Cloud(layer, Rand(-150, DropRun.Width), Rand(0, DropRun.Height), _random.Next(2) == 0));
+                _clouds.Add(new Cloud(layer, Rand(-150, DropRun.Width), Rand(0, DropRun.MaxHeight), _random.Next(2) == 0));
             }
         }
 
         for (int i = 0; i < _stars.Length; i++)
         {
-            _stars[i] = new Vector3(Rand(0, DropRun.Width), Rand(0, DropRun.Height), Rand(0, 10));
+            _stars[i] = new Vector3(Rand(0, DropRun.Width), Rand(0, DropRun.MaxHeight), Rand(0, 10));
         }
 
         for (int i = 0; i < _lines.Length; i++)
         {
-            _lines[i] = NewLine(i % 3, Rand(0, DropRun.Height));
+            _lines[i] = NewLine(i % 3, Rand(0, DropRun.MaxHeight));
         }
     }
+
+    /// <summary>Height of the screen in virtual pixels: 1280, or more on tall phones.</summary>
+    public float Height { get; set; } = DropRun.Height;
+
+    /// <summary>How far the playfield sits below the top of the screen. Bursts are thrown at
+    /// playfield positions and moved down by this.</summary>
+    public float WorldOffset { get; set; }
 
     /// <summary>0 at the start of a run, 1 at full speed: drives the sky color.</summary>
     public float Depth { get; set; }
@@ -82,7 +89,7 @@ public sealed class Scenery
             cloud.X += dt * (6 + (cloud.Layer * 4));
             if (cloud.Y < -220 || cloud.X > DropRun.Width + 40)
             {
-                cloud.Y = cloud.Y < -220 ? DropRun.Height + Rand(40, 300) : cloud.Y;
+                cloud.Y = cloud.Y < -220 ? Height + Rand(40, 300) : cloud.Y;
                 cloud.X = Rand(-300, DropRun.Width - 100);
             }
         }
@@ -90,7 +97,7 @@ public sealed class Scenery
         _flock += new Vector2(_flockSpeed * dt, -speed * dt * 0.2f);
         if (_flock.X > DropRun.Width + 200 || _flock.Y < -200)
         {
-            _flock = new Vector2(-260, Rand(200, DropRun.Height - 200));
+            _flock = new Vector2(-260, Rand(200, Height - 200));
             _flockSpeed = Rand(70, 130);
         }
 
@@ -99,7 +106,7 @@ public sealed class Scenery
             _lines[i].Y -= speed * dt * LineSpeeds[(int)_lines[i].W];
             if (_lines[i].Y < -_lines[i].Z)
             {
-                _lines[i] = NewLine((int)_lines[i].W, DropRun.Height + Rand(0, 300));
+                _lines[i] = NewLine((int)_lines[i].W, Height + Rand(0, 300));
             }
         }
 
@@ -119,7 +126,7 @@ public sealed class Scenery
     }
 
     /// <summary>Throws out a burst of soft round particles.</summary>
-    /// <param name="at">Where the burst starts.</param>
+    /// <param name="at">Where the burst starts, on the playfield.</param>
     /// <param name="color">Particle color.</param>
     /// <param name="count">Number of particles.</param>
     /// <param name="force">Initial speed in pixels per second.</param>
@@ -130,7 +137,7 @@ public sealed class Scenery
         {
             float a = Rand(0, MathF.Tau);
             float s = Rand(0.3f, 1) * force;
-            _particles.Add(new Particle(at, new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s), gravity, color, Rand(4, 11), Rand(0.4f, 0.9f), false));
+            _particles.Add(new Particle(at + new Vector2(0, WorldOffset), new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s), gravity, color, Rand(4, 11), Rand(0.4f, 0.9f), false));
         }
     }
 
@@ -150,7 +157,7 @@ public sealed class Scenery
         float t = Math.Clamp(Depth, 0, 1) * (Palettes.Length - 1);
         int i = Math.Min((int)t, Palettes.Length - 2);
         float f = t - i;
-        art.VerticalGradient(sb, new Rectangle(0, 0, (int)DropRun.Width, (int)DropRun.Height),
+        art.VerticalGradient(sb, new Rectangle(0, 0, (int)DropRun.Width, (int)Height),
             Color.Lerp(Palettes[i].Top, Palettes[i + 1].Top, f), Color.Lerp(Palettes[i].Bottom, Palettes[i + 1].Bottom, f));
 
         float night = Math.Clamp((Depth - 0.55f) / 0.4f, 0, 1);
@@ -205,7 +212,7 @@ public sealed class Scenery
             }
         }
 
-        sb.Draw(art.Vignette, new Rectangle(0, 0, (int)DropRun.Width, (int)DropRun.Height), Color.White * 0.75f);
+        sb.Draw(art.Vignette, new Rectangle(0, 0, (int)DropRun.Width, (int)Height), Color.White * 0.75f);
     }
 
     // Speed lines at three depths: far lines are thin, faint and slow; near lines are long,
