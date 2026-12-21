@@ -130,16 +130,17 @@ jobs:
           old="$RUNNER_TEMP/original.keystore"
           new="$RUNNER_TEMP/release.keystore"
           echo "$OLD_KEYSTORE_BASE64" | base64 --decode > "$old"
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
-          "$apksigner" rotate --out "$RUNNER_TEMP/lineage" \
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          apksigner() { "$JAVA_HOME/bin/java" -jar "$tools/lib/apksigner.jar" "$@"; }
+          apksigner rotate --out "$RUNNER_TEMP/lineage" \
             --old-signer --ks "$old" --ks-key-alias "$OLD_KEY_ALIAS" --ks-pass env:OLD_PW --key-pass env:OLD_PW \
             --new-signer --ks "$new" --ks-key-alias "$NEW_KEY_ALIAS" --ks-pass env:NEW_PW --key-pass env:NEW_PW
-          "$apksigner" sign --ks "$old" --ks-key-alias "$OLD_KEY_ALIAS" --ks-pass env:OLD_PW --key-pass env:OLD_PW \
+          apksigner sign --ks "$old" --ks-key-alias "$OLD_KEY_ALIAS" --ks-pass env:OLD_PW --key-pass env:OLD_PW \
             --next-signer --ks "$new" --ks-key-alias "$NEW_KEY_ALIAS" --ks-pass env:NEW_PW --key-pass env:NEW_PW \
             --lineage "$RUNNER_TEMP/lineage" --rotation-min-sdk-version 28 --out rotated.apk DropMonkey-android.apk
           mv rotated.apk DropMonkey-android.apk
           rm -f "$old"
-          "$apksigner" verify --print-certs DropMonkey-android.apk | grep -E 'v2 scheme|v3 scheme|DN:'
+          apksigner verify --print-certs DropMonkey-android.apk | grep -E 'v2 scheme|v3 scheme|DN:'
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
