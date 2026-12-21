@@ -76,14 +76,46 @@ public sealed class GameSound
         Play(_failure, 0.9f, 0);
     }
 
-    /// <summary>Menu jingle on the menus; wind, louder with speed, during a run.</summary>
+    /// <summary>A bouncy floor throwing the monkey back up: a springy thump.</summary>
+    public void Bounce()
+    {
+        Play(_thump, 0.7f, 0.8f);
+        Play(_whoosh, 0.6f, 0.7f);
+    }
+
+    /// <summary>A cracked floor crumbling.</summary>
+    public void Crumble()
+    {
+        Play(_thump, 0.7f, -0.3f);
+        Play(_whoosh, 0.5f, -0.6f);
+    }
+
+    /// <summary>Banana fever starting: a rising double chime.</summary>
+    public void Fever()
+    {
+        Play(_banana, 1, 0.5f);
+        Play(_banana, 0.8f, 1);
+        Play(_whoosh, 0.9f, 0.2f);
+    }
+
+    /// <summary>A mission done: the bright ding, twice.</summary>
+    public void Mission()
+    {
+        Play(_pass, 0.8f, 0.7f);
+        Play(_banana, 0.7f, 1);
+    }
+
+    /// <summary>A coconut starting to fall: a short high whoosh, as a warning.</summary>
+    public void Warning() => Play(_whoosh, 0.5f, 1);
+
+    /// <summary>Menu jingle on the menus; wind during a run, louder and higher the faster the fall.</summary>
     /// <param name="falling">True while a run is in progress.</param>
-    /// <param name="depth">Run depth 0..1.</param>
-    public void Ambience(bool falling, float depth)
+    /// <param name="rush">How fast the fall feels, from 0 to about 1.5 when diving at full speed.</param>
+    public void Ambience(bool falling, float rush)
     {
         Loop(_intro, On && !falling, 0.4f);
-        Loop(_wind, On && falling, 0.2f + (depth * 0.5f));
-        _wind.Pitch = depth * 0.25f;
+        Loop(_wind, On && falling, 0.2f + (rush * 0.5f));
+        _wind.Pitch = Math.Clamp((rush * 0.35f) - 0.05f, -1, 1);
     }
 
     private static void Loop(SoundEffectInstance sound, bool play, float volume)

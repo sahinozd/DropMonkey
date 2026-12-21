@@ -49,12 +49,14 @@ public sealed class Art
         Circle.SetData(circle);
 
         Texture2D Load(string name) => content.Load<Texture2D>("Sprites/" + name);
-        Monkey = Load("monkey");
+        Monkeys = [.. Enumerable.Range(0, Progress.Skins.Length).Select(s => Load(s == 0 ? "monkey" : "monkey" + s))];
         Banana = Load("banana");
         BananaGold = Load("bananaGold");
         FloorTiles = [.. Enumerable.Range(0, 4).Select(z => Load("floor" + z))];
         FloorEdges = [.. Enumerable.Range(0, 4).Select(z => Load("floorEdge" + z))];
-        Powers = [.. Enumerable.Range(0, 3).Select(k => Load("power" + k))];
+        Powers = [.. Enumerable.Range(0, PowerTints.Length).Select(k => Load("power" + k))];
+        Bird = Load("bird");
+        Coconut = Load("coconut");
         CloudLarge = Load("cloudLarge");
         CloudSmall = Load("cloudSmall");
         ButtonTexture = Load("button");
@@ -77,7 +79,18 @@ public sealed class Art
     public Texture2D Gradient { get; }
     public Texture2D Glow { get; }
     public Texture2D Circle { get; }
-    public Texture2D Monkey { get; }
+    /// <summary>Power-up colors: shield, magnet, slow motion, tiny monkey, banana rain.</summary>
+    public static readonly Color[] PowerTints = [new(70, 170, 255), new(255, 80, 80), new(170, 100, 255), new(40, 190, 110), new(255, 150, 20)];
+
+    /// <summary>The monkey sprite sheets, one per helmet skin.</summary>
+    public Texture2D[] Monkeys { get; }
+
+    /// <summary>The skin the player picked.</summary>
+    public int Skin { get; set; }
+
+    public Texture2D Monkey => Monkeys[Math.Clamp(Skin, 0, Monkeys.Length - 1)];
+    public Texture2D Bird { get; }
+    public Texture2D Coconut { get; }
     public Texture2D Banana { get; }
     public Texture2D BananaGold { get; }
     public Texture2D[] FloorTiles { get; }
@@ -238,7 +251,9 @@ public sealed class Art
     /// <param name="scale">1.2 is gameplay size.</param>
     /// <param name="spin">Rotation, used when it tumbles.</param>
     /// <param name="dazed">Shows the dizzy face.</param>
-    public void MonkeySprite(SpriteBatch sb, Vector2 pos, float velocity, float time, float scale = 1.2f, float spin = 0, bool dazed = false)
+    /// <param name="skin">Helmet skin to draw, or -1 for the player's skin.</param>
+    /// <param name="tint">Color to draw with, such as gray for a locked skin.</param>
+    public void MonkeySprite(SpriteBatch sb, Vector2 pos, float velocity, float time, float scale = 1.2f, float spin = 0, bool dazed = false, int skin = -1, Color? tint = null)
     {
         int frame = dazed ? 6
             : velocity < -140 ? 4
@@ -247,7 +262,8 @@ public sealed class Art
             : (int)(time * 11) % 4;
         float wobble = MathF.Sin(time * 9) * 0.035f;
         var size = new Vector2(1 + wobble, 1 - wobble) * scale * 0.56f;
-        sb.Draw(Monkey, pos, new Rectangle(frame * MonkeyFrame, 0, MonkeyFrame, MonkeyFrame), Color.White, spin,
+        Texture2D sheet = skin < 0 ? Monkey : Monkeys[Math.Clamp(skin, 0, Monkeys.Length - 1)];
+        sb.Draw(sheet, pos, new Rectangle(frame * MonkeyFrame, 0, MonkeyFrame, MonkeyFrame), tint ?? Color.White, spin,
             new Vector2(MonkeyFrame / 2f), size, SpriteEffects.None, 0);
         if (dazed)
         {
@@ -279,44 +295,181 @@ public sealed class Art
         }
     }
 
-    /// <summary>Draws a floor of HD bricks with glowing gap edges; sliding floors get arrows.</summary>
+    /// <summary>
+    /// Draws a floor of HD bricks with rounded ends at its openings. Each kind has its own tint
+    /// and marks: arrows on sliding gaps (and pause bars when a stop-and-go gap waits), inward
+    /// arrows on closing gaps, springs on bouncy floors, a golden glow under a second gap and
+    /// cracks on a cracked panel.
+    /// </summary>
     public void FloorSprite(SpriteBatch sb, Floor floor, float time)
     {
-        Color tint = floor.Moves ? new Color(255, 205, 190) : Color.White;
-        Bricks(sb, floor.GapLeft, floor.Y, -1, tint, floor.Zone);
-        Bricks(sb, floor.GapRight, floor.Y, 1, tint, floor.Zone);
+        Color tint = floor.Smashed ? Color.White : floor.Kind switch
+        {
+            FloorKind.Moving => new Color(255, 205, 190),
+            FloorKind.StopGo => new Color(255, 226, 160),
+            FloorKind.Closing => new Color(200, 222, 255),
+            FloorKind.Bouncy => new Color(190, 255, 190),
+            _ => Color.White,
+        };
+
+        // The openings, left to right; the bricks fill everything in between.
+        var openings = new List<(float L, float R)> { (floor.GapLeft, floor.GapRight) };
+        bool cracked = floor.Kind == FloorKind.Cracked && floor.HasSide;
+        if (floor.HasSide && (floor.Kind == FloorKind.TwoGap || floor.Crumbled))
+        {
+            openings.Add((floor.SideLeft, floor.SideRight));
+            openings.Sort();
+        }
+
+        float from = float.NegativeInfinity;
+        foreach ((float l, float r) in openings)
+        {
+            Span(sb, from, l, floor.Y, tint, floor.Zone);
+            from = r;
+        }
+
+        Span(sb, from, float.PositiveInfinity, floor.Y, tint, floor.Zone);
+
+        if (floor.Smashed)
+        {
+            return;
+        }
+
+        var c = new Vector2(floor.GapCenter, floor.Y + 34);
+        Color mark = Color.White * 0.85f;
+        if (cracked && !floor.Crumbled)
+        {
+            float l = floor.SideLeft, w = floor.SideWidth;
+            Rect(sb, l, floor.Y + 6, w, DropRun.FloorThickness - 12, Color.Black * 0.18f);
+            for (int i = 0; i < 3; i++)
+            {
+                float x = l + (w * (0.2f + (i * 0.3f)));
+                Line(sb, new Vector2(x, floor.Y + 8), new Vector2(x + 14, floor.Y + 30), 4, Shadow * 0.8f);
+                Line(sb, new Vector2(x + 14, floor.Y + 30), new Vector2(x - 6, floor.Y + 46), 4, Shadow * 0.8f);
+                Line(sb, new Vector2(x - 6, floor.Y + 46), new Vector2(x + 8, floor.Y + 62), 4, Shadow * 0.8f);
+            }
+        }
+
+        if (floor.Kind == FloorKind.TwoGap && floor.HasSide)
+        {
+            Halo(sb, new Vector2(floor.SideCenter, floor.Y + 40), 70 + (MathF.Sin(time * 6) * 8), Gold * 0.45f);
+        }
+
+        if (floor.Kind == FloorKind.Bouncy)
+        {
+            for (float x = 50; x < DropRun.Width; x += 110)
+            {
+                if (x > floor.GapLeft - 20 && x < floor.GapRight + 20)
+                {
+                    continue;
+                }
+
+                // Two stacked chevrons that hop, outlined so they read on every zone's floor.
+                float hop = floor.Bounced ? 0 : MathF.Abs(MathF.Sin((time * 5) + x)) * 6;
+                for (int k = 0; k < 2; k++)
+                {
+                    var p = new Vector2(x, floor.Y - 6 - hop - (k * 14));
+                    foreach ((float width, Color color) in new[] { (11f, Shadow), (6f, Lime) })
+                    {
+                        Line(sb, p + new Vector2(-17, 0), p + new Vector2(0, -14), width, color);
+                        Line(sb, p + new Vector2(0, -14), p + new Vector2(17, 0), width, color);
+                    }
+                }
+            }
+        }
+
+        if (floor.Kind == FloorKind.Closing)
+        {
+            foreach (float dir in new[] { -1f, 1f })
+            {
+                var e = new Vector2(dir < 0 ? floor.GapLeft + 16 : floor.GapRight - 16, c.Y);
+                Line(sb, e, e - new Vector2(dir * 22, 0), 6, mark);
+                Line(sb, e - new Vector2(dir * 24, 0), e - new Vector2(dir * 10, 12), 6, mark);
+                Line(sb, e - new Vector2(dir * 24, 0), e - new Vector2(dir * 10, -12), 6, mark);
+            }
+        }
+
         if (floor.Moves)
         {
-            float dir = MathF.Cos(floor.DriftPhase) >= 0 ? 1 : -1;
-            Vector2 c = new(floor.GapCenter, floor.Y + 34);
-            Line(sb, c - new Vector2(dir * 22, 0), c + new Vector2(dir * 22, 0), 6, Color.White * 0.85f);
-            Line(sb, c + new Vector2(dir * 24, 0), c + new Vector2(dir * 8, -12), 6, Color.White * 0.85f);
-            Line(sb, c + new Vector2(dir * 24, 0), c + new Vector2(dir * 8, 12), 6, Color.White * 0.85f);
+            bool waiting = floor.Kind == FloorKind.StopGo && (floor.DriftPhase / MathF.PI) % 1 > 0.55f;
+            if (waiting)
+            {
+                Rect(sb, c.X - 14, c.Y - 14, 9, 28, mark);
+                Rect(sb, c.X + 5, c.Y - 14, 9, 28, mark);
+            }
+            else
+            {
+                float dir = floor.Kind == FloorKind.StopGo
+                    ? ((int)MathF.Floor(floor.DriftPhase / MathF.PI) % 2 == 0 ? 1 : -1)
+                    : MathF.Cos(floor.DriftPhase) >= 0 ? 1 : -1;
+                Line(sb, c - new Vector2(dir * 22, 0), c + new Vector2(dir * 22, 0), 6, mark);
+                Line(sb, c + new Vector2(dir * 24, 0), c + new Vector2(dir * 8, -12), 6, mark);
+                Line(sb, c + new Vector2(dir * 24, 0), c + new Vector2(dir * 8, 12), 6, mark);
+            }
         }
     }
 
-    private void Bricks(SpriteBatch sb, float edge, float y, int direction, Color tint, int zone)
+    // A run of bricks from x0 to x1, with a rounded end wherever it meets an opening (an
+    // infinite end runs off the screen). Tiles start at a rounded end, so the wave on top
+    // continues into the end piece; a run with two rounded ends trims its last tile.
+    private void Span(SpriteBatch sb, float x0, float x1, float y, Color tint, int zone)
     {
-        Texture2D Floor = FloorTiles[zone], FloorEdge = FloorEdges[zone];
+        Texture2D tileTexture = FloorTiles[zone], edgeTexture = FloorEdges[zone];
         const float s = DropRun.FloorThickness / 96f;
-        float tile = Floor.Width * s;
-        float cap = FloorEdge.Width * s;
-        Rect(sb, direction < 0 ? 0 : edge, y + DropRun.FloorThickness - 2, direction < 0 ? edge : DropRun.Width - edge, 10, Color.Black * 0.16f);
-        float x = edge + (direction * cap * 0.5f);
-        while (direction < 0 ? x > -tile : x < DropRun.Width + tile)
+        float tile = tileTexture.Width * s;
+        float cap = edgeTexture.Width * s;
+        bool capLeft = !float.IsInfinity(x0), capRight = !float.IsInfinity(x1);
+        float left = capLeft ? x0 : -tile, right = capRight ? x1 : DropRun.Width + tile;
+        if (right - left < 1)
         {
-            sb.Draw(Floor, new Vector2(direction < 0 ? x - tile : x, y), null, tint, 0, Vector2.Zero, s, SpriteEffects.None, 0);
-            x += direction * tile;
+            return;
         }
 
-        sb.Draw(FloorEdge, new Vector2(direction < 0 ? edge - cap : edge, y), null, tint, 0, Vector2.Zero, s,
-            direction < 0 ? SpriteEffects.None : SpriteEffects.FlipHorizontally, 0);
+        Rect(sb, Math.Max(0, left), y + DropRun.FloorThickness - 2, Math.Min(DropRun.Width, right) - Math.Max(0, left), 10, Color.Black * 0.16f);
+        if (capRight && !capLeft)
+        {
+            for (float x = right - (cap * 0.5f); x > left; x -= tile)
+            {
+                sb.Draw(tileTexture, new Vector2(x - tile, y), null, tint, 0, Vector2.Zero, s, SpriteEffects.None, 0);
+            }
+        }
+        else
+        {
+            float end = capRight ? right - (cap * 0.5f) : right;
+            for (float x = capLeft ? left + (cap * 0.5f) : left; x < end; x += tile)
+            {
+                float w = Math.Min(tile, end - x);
+                sb.Draw(tileTexture, new Vector2(x, y), new Rectangle(0, 0, (int)MathF.Ceiling(w / s), tileTexture.Height), tint, 0, Vector2.Zero, s, SpriteEffects.None, 0);
+            }
+        }
+
+        if (capRight)
+        {
+            sb.Draw(edgeTexture, new Vector2(right - cap, y), null, tint, 0, Vector2.Zero, s, SpriteEffects.None, 0);
+        }
+
+        if (capLeft)
+        {
+            sb.Draw(edgeTexture, new Vector2(left, y), null, tint, 0, Vector2.Zero, s, SpriteEffects.FlipHorizontally, 0);
+        }
     }
 
-    /// <summary>A bobbing power-up bubble: 0 shield, 1 magnet, 2 slow motion.</summary>
+    /// <summary>A bird flapping across, facing the way it flies.</summary>
+    public void BirdSprite(SpriteBatch sb, Hazard bird, float time)
+    {
+        int frame = (int)(time * 8) % 2;
+        sb.Draw(Bird, new Vector2(bird.X, bird.Y + (MathF.Sin(time * 8) * 4)), new Rectangle(frame * 160, 0, 160, 120), Color.White, 0,
+            new Vector2(80, 60), 0.8f, bird.VX > 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0);
+    }
+
+    /// <summary>A tumbling coconut.</summary>
+    public void CoconutSprite(SpriteBatch sb, Vector2 at, float time) =>
+        sb.Draw(Coconut, at, null, Color.White, time * 5, new Vector2(56), 0.75f, SpriteEffects.None, 0);
+
+    /// <summary>A bobbing power-up bubble: 0 shield, 1 magnet, 2 slow motion, 3 tiny monkey, 4 banana rain.</summary>
     public void PowerUpSprite(SpriteBatch sb, Vector2 pos, float time, int kind, float scale = 1)
     {
-        Color[] tints = [new(70, 170, 255), new(255, 80, 80), new(170, 100, 255)];
+        Color[] tints = PowerTints;
         Vector2 at = pos + new Vector2(0, MathF.Sin((time * 3) + pos.X) * 8);
         float pulse = 1 + (MathF.Sin(time * 7) * 0.06f);
         Halo(sb, at, 80 * scale * pulse, tints[kind] * 0.55f);

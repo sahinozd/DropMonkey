@@ -115,9 +115,21 @@ public static class DropMonkeyArtwork
         return new PointF(from.X + (float)(Math.Sin(r) * length), from.Y + (float)(Math.Cos(r) * length));
     }
 
-    // One monkey frame on a 240x240 canvas, diving head first in his silver 2014 helmet.
+    // Helmet colors for each skin: dome light and dark, stripe light and dark, brim light and dark.
+    // Skin 0 is the silver 2014 helmet with its red racing stripe.
+    static readonly Color[][] Helmets =
+    {
+        new[] { Color.FromArgb(246, 248, 252), Color.FromArgb(150, 160, 182), Color.FromArgb(240, 70, 56), Color.FromArgb(180, 30, 30), Color.FromArgb(220, 226, 238), Color.FromArgb(130, 140, 164) },
+        new[] { Color.FromArgb(255, 120, 100), Color.FromArgb(196, 36, 30), Color.FromArgb(255, 255, 255), Color.FromArgb(206, 212, 228), Color.FromArgb(240, 90, 76), Color.FromArgb(160, 30, 28) },
+        new[] { Color.FromArgb(150, 232, 100), Color.FromArgb(52, 146, 44), Color.FromArgb(255, 226, 70), Color.FromArgb(226, 160, 20), Color.FromArgb(124, 208, 84), Color.FromArgb(40, 120, 36) },
+        new[] { Color.FromArgb(204, 242, 255), Color.FromArgb(84, 166, 226), Color.FromArgb(52, 104, 214), Color.FromArgb(22, 54, 150), Color.FromArgb(176, 226, 255), Color.FromArgb(70, 140, 210) },
+        new[] { Color.FromArgb(170, 128, 250), Color.FromArgb(70, 40, 162), Color.FromArgb(255, 222, 60), Color.FromArgb(255, 160, 20), Color.FromArgb(150, 110, 236), Color.FromArgb(60, 34, 140) },
+        new[] { Color.FromArgb(255, 238, 120), Color.FromArgb(214, 146, 16), Color.FromArgb(240, 70, 56), Color.FromArgb(180, 30, 30), Color.FromArgb(255, 224, 100), Color.FromArgb(190, 124, 12) },
+    };
+
+    // One monkey frame on a 240x240 canvas, diving head first in his 2014 helmet.
     // pose: 0-3 arm flap cycle, 4 lean left, 5 lean right, 6 dizzy, 7 blink.
-    static void Monkey(Graphics g, int pose)
+    static void Monkey(Graphics g, int pose, Color[] helmet)
     {
         var state = g.Save();
         g.TranslateTransform(120, 120);
@@ -197,21 +209,21 @@ public static class DropMonkeyArtwork
         using (var blush = Ellipse(90, 178, 11, 7)) Fill(g, blush, Color.FromArgb(110, 255, 110, 120));
         using (var blush = Ellipse(150, 178, 11, 7)) Fill(g, blush, Color.FromArgb(110, 255, 110, 120));
 
-        // The silver helmet from 2014: a dome with a red racing stripe and a strap.
+        // The helmet from 2014: a dome with a racing stripe and a strap.
         using (var dome = new GraphicsPath())
         {
             dome.AddArc(64, 102, 112, 52, 180, 180);
             dome.CloseFigure();
-            Blob(g, dome, Color.FromArgb(246, 248, 252), Color.FromArgb(150, 160, 182));
+            Blob(g, dome, helmet[0], helmet[1]);
             GraphicsState s = g.Save();
             g.SetClip(dome, CombineMode.Intersect);
-            using (var stripe = new LinearGradientBrush(new RectangleF(110, 100, 20, 30), Color.FromArgb(240, 70, 56), Color.FromArgb(180, 30, 30), 90f))
+            using (var stripe = new LinearGradientBrush(new RectangleF(110, 100, 20, 30), helmet[2], helmet[3], 90f))
                 g.FillRectangle(stripe, 111, 100, 18, 30);
             using (var shine = Ellipse(94, 112, 14, 5)) Fill(g, shine, Color.FromArgb(200, 255, 255, 255));
             g.Restore(s);
         }
 
-        using (var brim = Rounded(62, 124, 116, 10, 5)) Blob(g, brim, Color.FromArgb(220, 226, 238), Color.FromArgb(130, 140, 164), 3);
+        using (var brim = Rounded(62, 124, 116, 10, 5)) Blob(g, brim, helmet[4], helmet[5], 3);
         using (var strap = new Pen(Color.FromArgb(110, 70, 40), 4)) { g.DrawLine(strap, 66, 132, 78, 170); g.DrawLine(strap, 174, 132, 162, 170); }
 
         foreach (float x in new[] { 104f, 136f })
@@ -405,10 +417,11 @@ public static class DropMonkeyArtwork
 
     static int Clamp(int v) { return Math.Max(0, Math.Min(255, v)); }
 
-    // A glossy power-up bubble, 128x128: blue shield, red magnet or purple slow-motion clock.
+    // A glossy power-up bubble, 128x128: blue shield, red magnet, purple slow-motion clock,
+    // green shrink arrows (tiny monkey) or an orange cloud raining bananas.
     static void Power(Graphics g, int kind)
     {
-        Color[] tints = { Color.FromArgb(70, 170, 255), Color.FromArgb(255, 80, 80), Color.FromArgb(170, 100, 255) };
+        Color[] tints = { Color.FromArgb(70, 170, 255), Color.FromArgb(255, 80, 80), Color.FromArgb(170, 100, 255), Color.FromArgb(40, 190, 110), Color.FromArgb(255, 150, 20) };
         Color tint = tints[kind];
         using (var bubble = Ellipse(64, 64, 56, 56))
         {
@@ -446,6 +459,47 @@ public static class DropMonkeyArtwork
                 g.FillRectangle(ink, 32, 40, 16, 14);
                 g.FillRectangle(ink, 80, 40, 16, 14);
             }
+            else if (kind == 3)
+            {
+                // Four arrows pointing in at a small dot: shrink.
+                using (var dot = Ellipse(64, 64, 9, 9)) { using (var sh = Moved(dot, 0, 4)) Fill(g, sh, Color.FromArgb(110, 0, 50, 20)); g.FillPath(ink, dot); }
+                foreach (var d in new[] { new PointF(-1, -1), new PointF(1, -1), new PointF(-1, 1), new PointF(1, 1) })
+                {
+                    PointF tip = new PointF(64 + d.X * 20, 64 + d.Y * 20), tail = new PointF(64 + d.X * 38, 64 + d.Y * 38);
+                    g.DrawLine(shade, tail.X, tail.Y + 4, tip.X, tip.Y + 4);
+                    g.DrawLine(line, tail, tip);
+                    g.DrawLine(line, tip, new PointF(tip.X + d.X * 12, tip.Y));
+                    g.DrawLine(line, tip, new PointF(tip.X, tip.Y + d.Y * 12));
+                }
+            }
+            else if (kind == 4)
+            {
+                // A little cloud raining three bananas.
+                using (var cloud = new GraphicsPath(FillMode.Winding))
+                {
+                    cloud.AddEllipse(32, 36, 30, 28);
+                    cloud.AddEllipse(48, 24, 34, 34);
+                    cloud.AddEllipse(68, 36, 28, 26);
+                    cloud.AddRectangle(new RectangleF(46, 48, 36, 14));
+                    using (var sh = Moved(cloud, 0, 4)) Fill(g, sh, Color.FromArgb(110, 90, 40, 0));
+                    g.FillPath(ink, cloud);
+                }
+                using (var fruit = new SolidBrush(Color.FromArgb(255, 236, 90)))
+                using (var edge = new Pen(Color.FromArgb(150, 90, 10), 2.5f))
+                {
+                    foreach (var at in new[] { new PointF(42, 82), new PointF(64, 94), new PointF(86, 82) })
+                    {
+                        using (var b = new GraphicsPath())
+                        {
+                            b.AddBezier(at.X - 9, at.Y - 9, at.X - 12, at.Y + 6, at.X + 4, at.Y + 12, at.X + 11, at.Y + 2);
+                            b.AddBezier(at.X + 11, at.Y + 2, at.X + 2, at.Y + 4, at.X - 4, at.Y - 2, at.X - 5, at.Y - 10);
+                            b.CloseFigure();
+                            g.FillPath(fruit, b);
+                            g.DrawPath(edge, b);
+                        }
+                    }
+                }
+            }
             else
             {
                 using (var face = Ellipse(64, 66, 30, 30))
@@ -459,6 +513,58 @@ public static class DropMonkeyArtwork
         }
 
         using (var shine = Ellipse(46, 36, 16, 9)) Fill(g, shine, Color.FromArgb(200, 255, 255, 255));
+    }
+
+    // A round cartoon bird flying left, on a 160x120 frame: wings up (frame 0) or down (frame 1).
+    static void Bird(Graphics g, int frame)
+    {
+        Color blue = Color.FromArgb(80, 170, 255), blueDark = Color.FromArgb(30, 90, 200);
+        using (var tail = new GraphicsPath())
+        {
+            tail.AddPolygon(new[] { new PointF(112, 60), new PointF(146, 44), new PointF(140, 64), new PointF(148, 82) });
+            Blob(g, tail, blue, blueDark);
+        }
+        using (var body = Ellipse(84, 66, 40, 32)) Blob(g, body, blue, blueDark);
+        using (var belly = Ellipse(80, 78, 24, 14)) Fill(g, belly, Color.FromArgb(255, 246, 220));
+        using (var beak = new GraphicsPath())
+        {
+            beak.AddPolygon(new[] { new PointF(50, 56), new PointF(22, 66), new PointF(50, 74) });
+            Blob(g, beak, Color.FromArgb(255, 200, 60), Color.FromArgb(240, 130, 20), 3);
+        }
+        using (var eye = Ellipse(64, 56, 10, 11)) Blob(g, eye, Color.White, Color.FromArgb(222, 230, 242), 2.5f);
+        using (var pupil = Ellipse(60, 58, 4.5f, 5.5f)) Fill(g, pupil, Color.FromArgb(20, 10, 14));
+        using (var brow = new Pen(Outline, 5) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(brow, 52, 42, 74, 48);
+        using (var wing = new GraphicsPath())
+        {
+            // A curved wing with a scalloped trailing edge, raised or lowered from the shoulder.
+            float dir = frame == 0 ? -1 : 1;
+            float root = frame == 0 ? 58 : 72;
+            wing.AddBezier(74, root, 78, root + dir * 30, 92, root + dir * 48, 112, root + dir * 50);
+            wing.AddBezier(112, root + dir * 50, 108, root + dir * 40, 116, root + dir * 34, 114, root + dir * 26);
+            wing.AddBezier(114, root + dir * 26, 110, root + dir * 18, 116, root + dir * 12, 110, root + dir * 4);
+            wing.AddLine(110, root + dir * 4, 104, root);
+            wing.CloseFigure();
+            Blob(g, wing, Color.FromArgb(150, 210, 255), blue);
+        }
+    }
+
+    // A hairy brown coconut, 112x112, with its three eyes.
+    static void Coconut(Graphics g)
+    {
+        using (var nut = Ellipse(56, 56, 44, 42)) Blob(g, nut, Color.FromArgb(170, 104, 56), Color.FromArgb(92, 50, 24));
+        using (var hair = new Pen(Color.FromArgb(120, 60, 30, 12), 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            var random = new Random(5);
+            for (int i = 0; i < 26; i++)
+            {
+                double a = random.NextDouble() * Math.PI * 2;
+                float r = 14 + (float)random.NextDouble() * 24;
+                float x = 56 + (float)Math.Cos(a) * r, y = 56 + (float)Math.Sin(a) * r;
+                g.DrawLine(hair, x, y, x + 6, y + 3);
+            }
+        }
+        foreach (var at in new[] { new PointF(44, 34), new PointF(58, 30), new PointF(52, 44) })
+            using (var eye = Ellipse(at.X, at.Y, 5, 5)) Fill(g, eye, Color.FromArgb(60, 30, 14));
     }
 
     // A soft, puffy cloud: white tops, blue-grey bellies and a feathered edge.
@@ -685,17 +791,21 @@ public static class DropMonkeyArtwork
     public static void Render(string dir, string font)
     {
         Directory.CreateDirectory(dir);
-        Save(dir, "monkey", 240 * 8, 240, g =>
+        for (int skin = 0; skin < Helmets.Length; skin++)
         {
-            for (int pose = 0; pose < 8; pose++)
+            Color[] helmet = Helmets[skin];
+            Save(dir, skin == 0 ? "monkey" : "monkey" + skin, 240 * 8, 240, g =>
             {
-                g.SetClip(new Rectangle(pose * 240, 0, 240, 240));
-                g.TranslateTransform(pose * 240, 0);
-                Monkey(g, pose);
-                g.ResetTransform();
-            }
-            g.ResetClip();
-        });
+                for (int pose = 0; pose < 8; pose++)
+                {
+                    g.SetClip(new Rectangle(pose * 240, 0, 240, 240));
+                    g.TranslateTransform(pose * 240, 0);
+                    Monkey(g, pose, helmet);
+                    g.ResetTransform();
+                }
+                g.ResetClip();
+            });
+        }
         Save(dir, "banana", 130, 130, g => Banana(g, false));
         Save(dir, "bananaGold", 130, 130, g => Banana(g, true));
         for (int zone = 0; zone < 4; zone++)
@@ -705,11 +815,21 @@ public static class DropMonkeyArtwork
             Save(dir, "floorEdge" + z, 96, 96, g => Floor(g, 96, true, z));
         }
 
-        for (int kind = 0; kind < 3; kind++)
+        for (int kind = 0; kind < 5; kind++)
         {
             int k = kind;
             Save(dir, "power" + k, 128, 128, g => Power(g, k));
         }
+        Save(dir, "bird", 2 * 160, 120, g =>
+        {
+            for (int frame = 0; frame < 2; frame++)
+            {
+                g.TranslateTransform(frame * 160, 0);
+                Bird(g, frame);
+                g.ResetTransform();
+            }
+        });
+        Save(dir, "coconut", 112, 112, Coconut);
         Save(dir, "cloudLarge", 380, 170, g => Cloud(g, new[] { new[] { 70f, 112, 44 }, new[] { 140f, 86, 56 }, new[] { 222f, 78, 60 }, new[] { 304f, 108, 46 } }, 380, 170));
         Save(dir, "cloudSmall", 240, 120, g => Cloud(g, new[] { new[] { 56f, 80, 32 }, new[] { 116f, 60, 42 }, new[] { 182f, 80, 32 } }, 240, 120));
         Save(dir, "button", 96, 96, CandyButton);

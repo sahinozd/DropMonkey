@@ -19,10 +19,10 @@ best score per player, with a public top 100.
 │ ScoreboardClient         │ ────────► │ Worker "dropmonkey-scores"             │
 │  GET  /api/scores        │           │  1. route + method check               │
 │  POST /api/scores        │ ◄──────── │  2. per-IP rate limit (binding)        │
-│  X-Player-Id header      │   JSON    │  3. validate input (src/rules.ts)      │
-└──────────────────────────┘           │  4. hash player id (SHA-256)           │
-                                       │  5. parameterized SQL ──► D1 (SQLite)  │
-                                       └────────────────────────────────────────┘
+│  GET  /api/daily         │   JSON    │  3. validate input (src/rules.ts)      │
+│  POST /api/daily         │           │  4. hash player id (SHA-256)           │
+│  X-Player-Id header      │           │  5. parameterized SQL ──► D1 (SQLite)  │
+└──────────────────────────┘           └────────────────────────────────────────┘
 ```
 
 | Part | File | Role |
@@ -90,7 +90,7 @@ The response looks like this:
 
 The request body is `{ "playerId", "name", "score", "seconds" }`.
 
-1. A per-IP rate limit allows 6 submissions a minute.
+1. A per-IP rate limit allows 12 submissions a minute (a daily drop run sends two).
 2. The request must use `Content-Type: application/json` and be at most 1 KB of valid JSON.
 3. `parseSubmission` checks every field. A request that fails the checks gets
    `accepted: false` and nothing is stored.
@@ -108,6 +108,25 @@ The request body is `{ "playerId", "name", "score", "seconds" }`.
 The game shows the result on the game over screen, for example "World rank #7"
 or "World board unreachable - score kept locally".
 
+### The Daily Drop: `GET` and `POST /api/daily`
+
+Every day the game lays out the same fall for everyone: the run's random seed is
+the UTC date (for example `20261221`). The daily board works like the all-time
+board, with these differences:
+
+- Scores live in the `daily_scores` table, one row per player per UTC day
+  (`PRIMARY KEY (day, id_hash)`), added by migration `0002`.
+- `GET /api/daily` serves the top 100 for the server's current UTC day and adds
+  `"day": "yyyy-MM-dd"` to the response.
+- `POST /api/daily` takes the same body plus `"day"`. The day must be today or
+  yesterday (UTC), so a run that started just before midnight still counts. Any
+  other day gets `accepted: false`.
+- The 5-second throttle is per player per day.
+- Each daily submission also deletes days older than a week, so the table stays small.
+
+The game sends a daily run to both boards: the daily one, and the all-time one
+like any other run.
+
 ## Security
 
 | Threat | Protection |
@@ -115,8 +134,8 @@ or "World board unreachable - score kept locally".
 | SQL injection | Every query uses bound parameters (`?1`, `?2` and so on). No user input is ever pasted into SQL. |
 | Script injection or junk names | Names must match `^[A-Za-z0-9_-][A-Za-z0-9 _-]{0,15}$`. The game only draws ASCII text anyway. |
 | Taking over another player's entry | Player ids are random 128-bit secrets. They are never returned in responses and stored only as hashes. |
-| Spam and quota draining | Per-IP rate limits (6 writes and 60 reads a minute), a 5-second throttle per player, and a 1 KB body limit |
-| Impossible scores | A score must be a whole number from 1 to 100,000, and at most 10 + 25 × the run's seconds. A run lasts under a day. |
+| Spam and quota draining | Per-IP rate limits (12 writes and 60 reads a minute), a 5-second throttle per player, and a 1 KB body limit |
+| Impossible scores | A score must be a whole number from 1 to 100,000, and at most 50 + 60 × the run's seconds. A run lasts under a day. Banana fever, diving and banana rain allow short bursts of much faster scoring, so the limit is looser than before. |
 | Leaking details through errors | Errors are logged in Cloudflare and the client only sees `internal error`. |
 | Use from other websites | No CORS headers are sent, so browsers block other sites' pages from reading the API. Responses also send `nosniff` and `no-store`. |
 | Surprise bills | The Workers free plan can't charge you. If the daily limits run out, requests fail until the next day. |

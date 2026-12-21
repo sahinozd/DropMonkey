@@ -1,12 +1,13 @@
-// A minimal D1 stand-in on Node's built-in SQLite, so the tests run the real SQL and migration.
-import { readFileSync } from "node:fs";
+// A minimal D1 stand-in on Node's built-in SQLite, so the tests run the real SQL and migrations.
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
 export function createFakeD1(): D1Database {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "migrations", "0001_create_players.sql"), "utf8"));
+  const migrations = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
+  for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) db.exec(readFileSync(join(migrations, file), "utf8"));
   const statement = (sql: string, params: unknown[] = []) => ({
     bind: (...values: unknown[]) => statement(sql, values),
     first: async () => (db.prepare(sql).get(...(params as never[])) ?? null),

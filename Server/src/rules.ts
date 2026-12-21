@@ -26,15 +26,30 @@ export function isValidPlayerId(id: unknown): id is string {
 }
 
 /**
- * Rejects scores no real run could reach in the time it took. Floors arrive at most about
- * two a second and a banana is worth at most 8 points, so 25 points a second is generous.
+ * Rejects scores no real run could reach in the time it took. Diving at full speed in a banana
+ * fever passes about four floors a second, and banana rain puts five bananas between floors at
+ * up to 12 points each, so short bursts can approach 200 points a second. Over a whole run 60
+ * points a second, plus a 50-point head start, is still generous.
  */
 export function isPlausible(score: unknown, seconds: unknown): boolean {
   return (
     typeof score === "number" && Number.isInteger(score) && score > 0 && score <= MAX_SCORE &&
     typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 && seconds < 86_400 &&
-    score <= 10 + seconds * 25
+    score <= 50 + seconds * 60
   );
+}
+
+/** How many days of daily drop scores the server keeps. */
+export const DAILY_KEEP_DAYS = 7;
+
+/** The UTC day of a time, as yyyy-MM-dd: the daily drop's day, the same everywhere in the world. */
+export function utcDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** A daily drop score must be for today, or for yesterday when the run started before midnight UTC. */
+export function isValidDailyDay(day: unknown, now: number): day is string {
+  return typeof day === "string" && (day === utcDay(now) || day === utcDay(now - 86_400_000));
 }
 
 /** Checks a parsed request body; returns a clean submission, or null when anything is off. */

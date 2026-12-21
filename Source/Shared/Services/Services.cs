@@ -1,16 +1,45 @@
 using System.Reflection;
 using System.Text.Json;
 
+using DropMonkey.Gameplay;
 
 namespace DropMonkey.Services;
 
-/// <summary>What the game keeps between sessions.</summary>
+/// <summary>What the game keeps between sessions: settings, lifetime stats, missions, the
+/// chosen skin and today's daily best. Fields added later default to zero in older saves.</summary>
 public sealed class SaveData
 {
     public int Best { get; set; }
     public string Name { get; set; } = "";
     public bool SoundOn { get; set; } = true;
+    public bool VibrateOn { get; set; } = true;
     public string PlayerId { get; set; } = Guid.NewGuid().ToString("N");
+    public int Skin { get; set; }
+
+    // Lifetime stats.
+    public int Runs { get; set; }
+    public double SecondsPlayed { get; set; }
+    public int TotalFloors { get; set; }
+    public int TotalBananas { get; set; }
+    public int GoldenBananas { get; set; }
+    public int BestFloors { get; set; }
+    public int BestCombo { get; set; }
+    public int CloseCalls { get; set; }
+    public int PowerUps { get; set; }
+    public int Smashes { get; set; }
+    public int DiveFloors { get; set; }
+    public int Fevers { get; set; }
+
+    // Missions: the active ones, how many are done, the next tier of each kind and the
+    // bananas they paid (which count towards skins).
+    public List<Mission> Missions { get; set; } = [];
+    public int MissionsDone { get; set; }
+    public int[] MissionTiers { get; set; } = [];
+    public int BonusBananas { get; set; }
+
+    // The daily drop: the day of the last daily run (UTC, yyyy-MM-dd) and the best score that day.
+    public string DailyDay { get; set; } = "";
+    public int DailyBest { get; set; }
 }
 
 /// <summary>Loads and saves <see cref="SaveData"/> as JSON in the app's local data folder.</summary>
@@ -81,10 +110,11 @@ public sealed class ScoreboardClient
     /// <summary>True when a scoreboard URL is configured.</summary>
     public bool Enabled => _http != null;
 
-    /// <summary>Fetches the top 100.</summary>
+    /// <summary>Fetches the top 100 of all time, or of today's daily drop.</summary>
     /// <param name="playerId">The player's id, to mark their own row.</param>
+    /// <param name="daily">True for today's daily drop board.</param>
     /// <returns>The scores, or null when offline.</returns>
-    public async Task<ScoreList?> GetTopAsync(string playerId)
+    public async Task<ScoreList?> GetTopAsync(string playerId, bool daily = false)
     {
         try
         {
@@ -94,7 +124,7 @@ public sealed class ScoreboardClient
             }
 
             // The player id is a secret token, so it goes in a header, never in the URL.
-            using var request = new HttpRequestMessage(HttpMethod.Get, "api/scores");
+            using var request = new HttpRequestMessage(HttpMethod.Get, daily ? "api/daily" : "api/scores");
             request.Headers.Add("X-Player-Id", playerId);
             using HttpResponseMessage response = await _http.SendAsync(request);
             return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<ScoreList>(Json) : null;
@@ -105,9 +135,10 @@ public sealed class ScoreboardClient
         }
     }
 
-    /// <summary>Sends a finished run.</summary>
+    /// <summary>Sends a finished run, to the all-time board or to a day's daily drop board.</summary>
+    /// <param name="day">The daily drop's day (yyyy-MM-dd, UTC), or null for the all-time board.</param>
     /// <returns>The server's answer, or null when offline or rejected.</returns>
-    public async Task<SubmitResult?> SubmitAsync(string playerId, string name, int score, float seconds)
+    public async Task<SubmitResult?> SubmitAsync(string playerId, string name, int score, float seconds, string? day = null)
     {
         try
         {
@@ -116,7 +147,9 @@ public sealed class ScoreboardClient
                 return null;
             }
 
-            using HttpResponseMessage response = await _http.PostAsJsonAsync("api/scores", new { playerId, name, score, seconds }, Json);
+            using HttpResponseMessage response = day == null
+                ? await _http.PostAsJsonAsync("api/scores", new { playerId, name, score, seconds }, Json)
+                : await _http.PostAsJsonAsync("api/daily", new { playerId, name, score, seconds, day }, Json);
             return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<SubmitResult>(Json) : null;
         }
         catch (Exception)

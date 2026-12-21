@@ -61,21 +61,67 @@ rendering or input code, so the tests can drive it directly.
 - Warm-up: each of the first four gaps is at most 160 pixels left or right of
   the one before it.
 - Every 15 floors starts a new zone with its own floor style: Brick Sky, Jungle,
-  Ice Peaks and Golden Night.
+  Ice Peaks and Golden Night. After zone 4 the styles repeat (zone 5 is "Brick Sky +").
 - Each stretch between floors holds one item at most. From floor 5 on, about
   every tenth stretch (never closer than seven apart) holds a power-up instead
-  of a banana: a shield that smashes through one floor (30%), a banana magnet
-  for 8 s (40%) or slow motion for 5 s (30%). Slow motion runs at 55% speed and
-  eases back to full speed over its last 1.5 seconds.
+  of a banana: a shield that smashes through one floor or hazard (20%), a banana
+  magnet for 8 s (25%), slow motion for 5 s (20%), a tiny monkey for 6 s (15%) or
+  banana rain for 6 s (20%). Slow motion runs at 55% speed and eases back to full
+  speed over its last 1.5 seconds. The tiny monkey's hitbox is 40x52 instead of 64x80.
+  Banana rain puts a line of five bonus bananas in every stretch ahead; missing a
+  bonus banana does not break the combo.
 - The sky goes from day to night over the first three zones, by floors passed.
 - Passing a gap within 16 pixels of its edge is a close call worth 2 extra points.
-- From the fifteenth floor on, some floors slide from side to side. These floors are
-  tinted red and show arrows in their gap.
+- Floor types, each with its own tint and marks. The first four floors are always plain;
+  after that, special floors take up to 70% of floors:
+  - Bouncy (from floor 9, green chevrons): hitting the bricks throws the monkey back up
+    once and ends the combo. A second hit crashes.
+  - Two gaps (from floor 13): a second, narrow gap with a golden glow and a golden
+    banana right under it.
+  - Sliding (from floor 16, red with arrows): the gap swings from side to side.
+  - Stop and go (from floor 23, orange): the gap slides across, then waits (pause bars).
+  - Cracked (from floor 31): a cracked panel crumbles when the monkey hits it. It is a
+    way through, but the floor scores no point and the combo ends.
+  - Closing (from floor 41, blue with inward arrows): the gap starts 170 pixels wider and
+    narrows to 85% of its normal width as it reaches the monkey.
+- Hazards: from floor 26 a bird can patrol a stretch, flying side to side (it replaces
+  that stretch's item). From floor 36 a floor can drop a coconut from above the screen,
+  aimed at where the monkey is when that floor comes into view; a red "!" warns where.
+  Hitting either crashes, unless a shield (used up) or banana fever smashes it.
+- Dive and brake: holding Down/S, or holding the finger 60 pixels below where it touched
+  down, falls 1.6x as fast and scores +1 for every floor passed while diving. Up/W, or
+  holding above, falls at 0.6x for up to 2 seconds of brake; an empty brake has to refill
+  to a third (about 2.3 s) before it works again, and fills completely in 7 s.
 - There is a 70% chance of a banana halfway between two floors, and an 8% chance
   of a golden one. A banana scores 1 (gold: 3) plus a combo bonus: +1 for each
   banana in a row, up to +5. Letting a banana pass resets the combo.
+- Banana fever: every 10th banana in a combo starts a 6-second fever. Bananas and
+  floors score double, the fall is 20% faster, and the monkey smashes through floors
+  and hazards instead of crashing.
+- The faster the fall feels (depth, diving, fever), the stronger the speed lines and
+  wind, and the camera pulls back by up to 8%.
+- The daily drop seeds the run with the UTC date, so everyone gets the same floors,
+  items and hazards that day; a coconut aims at wherever that player's monkey is.
 - Steering eases towards the finger or key target. Touch and mouse steer by
   dragging, not by tapping, as in the original game.
+
+## Progress
+
+[Progress](../Source/Shared/Gameplay/Progress.cs) holds everything that carries over
+between runs; [SaveData](../Source/Shared/Services/Services.cs) stores it as JSON.
+
+- Three missions are active at a time, each to be done within one run (for example
+  "Fall through 20 floors"). A new player starts with floors, bananas and diving.
+  A mission done mid-run shows a banner; its reward (10 bananas, +10 per tier, up to 60)
+  is paid when the run ends, and a new mission of another kind, at its next tier, takes
+  its slot. Leaving a run from the pause screen still counts its stats and missions.
+- Skins: six helmet colors (`monkey.png`, `monkey1.png` to `monkey5.png`) unlock at
+  0, 50, 150, 300, 600 and 1000 bananas earned (bananas picked up plus mission rewards).
+- Stats: runs, time, floors, bananas, best combo, close calls, power-ups, smashes, dive
+  bonuses, fevers, missions done, the deepest fall and today's daily best.
+- A dashed red ribbon marks the floor where the deepest fall so far ended.
+- On Android the game vibrates on crashes, smashes, bounces, power-ups, close calls,
+  fevers and missions; a menu button turns it off.
 
 ## World Scoreboard
 
@@ -90,7 +136,8 @@ redraw of the 2014 characters. They are painted by
 [Tools/RefreshArtwork.ps1](../Tools/RefreshArtwork.ps1) (GDI+ through PowerShell);
 edit the script and run `pwsh -File Tools/RefreshArtwork.ps1` to regenerate them.
 `monkey.png` is a sheet of eight 240x240 frames: four flaps, lean left, lean
-right, dizzy and blink. [Art.cs](../Source/Shared/Graphics/Art.cs) picks the
+right, dizzy and blink; `monkey1.png` to `monkey5.png` are the same sheet in the other
+helmet colors. `bird.png` holds two 160x120 wing frames, and `coconut.png` the falling coconut. [Art.cs](../Source/Shared/Graphics/Art.cs) picks the
 frame, adds squash and stretch, halos and sparkles, and draws the 9-slice
 buttons and panels. [Scenery.cs](../Source/Shared/Graphics/Scenery.cs) adds the
 day-to-night sky, sun rays, stars, birds, and three parallax depths of clouds and

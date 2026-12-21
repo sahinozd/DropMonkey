@@ -219,7 +219,7 @@ public sealed class Scenery
     // bold and fast, and pass in front of the floors.
     private void DrawLines(SpriteBatch sb, Art art, int layer)
     {
-        float rush = Math.Clamp(Rush, 0, 1);
+        float rush = Math.Clamp(Rush, 0, 1.4f);
         if (rush < 0.01f)
         {
             return;

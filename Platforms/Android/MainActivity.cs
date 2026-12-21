@@ -32,6 +32,12 @@ public class MainActivity : AndroidGameActivity
 
         _game = new Game1();
         _game.OpenUrl = url => StartActivity(new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(url)));
+        Vibrator vibrator = GetVibrator();
+        if (vibrator?.HasVibrator == true)
+        {
+            _game.Vibrate = milliseconds => Buzz(vibrator, milliseconds);
+        }
+
         _view = _game.Services.GetService(typeof(View)) as View;
 
         SetContentView(_view);
@@ -90,6 +96,40 @@ public class MainActivity : AndroidGameActivity
         if (System.OperatingSystem.IsAndroidVersionAtLeast(28) && window.DecorView.RootWindowInsets?.DisplayCutout is DisplayCutout cutout)
         {
             _game.SafeTop = cutout.SafeInsetTop;
+        }
+    }
+
+    /// <summary>The phone's vibrator, from VibratorManager on Android 12 and later.</summary>
+    private Vibrator GetVibrator()
+    {
+        if (System.OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            return (GetSystemService(VibratorManagerService) as VibratorManager)?.DefaultVibrator;
+        }
+
+#pragma warning disable CA1422 // The replacement above needs Android 12.
+        return GetSystemService(VibratorService) as Vibrator;
+#pragma warning restore CA1422
+    }
+
+    /// <summary>A short buzz for crashes, power-ups and close calls. Errors are ignored: haptics are a nicety.</summary>
+    private static void Buzz(Vibrator vibrator, int milliseconds)
+    {
+        try
+        {
+            if (System.OperatingSystem.IsAndroidVersionAtLeast(26))
+            {
+                vibrator.Vibrate(VibrationEffect.CreateOneShot(milliseconds, VibrationEffect.DefaultAmplitude));
+            }
+            else
+            {
+#pragma warning disable CA1422 // The replacement above needs Android 8.
+                vibrator.Vibrate(milliseconds);
+#pragma warning restore CA1422
+            }
+        }
+        catch (Java.Lang.Exception)
+        {
         }
     }
 

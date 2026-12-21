@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 
 import { handle, type Env } from "../src/index.ts";
-import { isPlausible, isValidName, isValidPlayerId } from "../src/rules.ts";
+import { isPlausible, isValidDailyDay, isValidName, isValidPlayerId, utcDay } from "../src/rules.ts";
 import { createFakeD1, limiter } from "./fake-d1.ts";
 
 const URL_ = "https://scores.test/api/scores";
@@ -32,9 +32,56 @@ describe("rules", () => {
   });
   it("rejects implausible scores", () => {
     assert.ok(isPlausible(50, 30));
+    assert.ok(isPlausible(1500, 30));
     assert.ok(!isPlausible(5000, 30));
     assert.ok(!isPlausible(1.5, 30));
     assert.ok(!isPlausible(10, 0));
+  });
+  it("accepts daily scores for today and yesterday only", () => {
+    const now = Date.UTC(2026, 11, 21, 0, 30);
+    assert.equal(utcDay(now), "2026-12-21");
+    assert.ok(isValidDailyDay("2026-12-21", now));
+    assert.ok(isValidDailyDay("2026-12-20", now));
+    for (const bad of ["2026-12-19", "2026-12-22", "21-12-2026", 20261221, null]) assert.ok(!isValidDailyDay(bad, now));
+  });
+});
+
+describe("daily drop", () => {
+  const DAILY = "https://scores.test/api/daily";
+  const now = Date.UTC(2026, 11, 21, 12);
+  const day = "2026-12-21";
+  const postDaily = (n: number, score: number, d = day, at = now) =>
+    handle(new Request(DAILY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerId: id(n), name: `P${n}`, score, seconds: 60, day: d }) }), env, at);
+  const getDaily = (playerId?: string, at = now) =>
+    handle(new Request(DAILY, { headers: playerId ? { "X-Player-Id": playerId } : {} }), env, at);
+
+  it("ranks today's scores separately from the all-time board", async () => {
+    await submit(1, 500);
+    await postDaily(1, 30);
+    await postDaily(2, 40);
+    assert.deepEqual(await read(await postDaily(3, 35)), { accepted: true, rank: 2, best: 35 });
+
+    const board = await read(await getDaily(id(3)));
+    assert.equal(board.day, day);
+    assert.deepEqual(board.top.map((r: { name: string }) => r.name), ["P2", "P3", "P1"]);
+    assert.equal(board.myRank, 2);
+    assert.equal((await read(await get())).top.length, 1);
+  });
+
+  it("starts a fresh board every day and prunes old days", async () => {
+    await postDaily(1, 30, "2026-12-13", Date.UTC(2026, 11, 13, 12));
+    await postDaily(2, 20);
+    const today = await read(await getDaily());
+    assert.deepEqual(today.top.map((r: { name: string }) => r.name), ["P2"]);
+    const rows = await env.DB.prepare("SELECT day FROM daily_scores").all<{ day: string }>();
+    assert.deepEqual(rows.results.map((r) => r.day), [day]);
+  });
+
+  it("rejects scores for other days and throttles repeats", async () => {
+    assert.equal((await read(await postDaily(1, 30, "2026-12-18"))).accepted, false);
+    assert.equal((await postDaily(1, 30)).status, 200);
+    assert.equal((await postDaily(1, 50)).status, 429);
+    assert.equal((await read(await getDaily())).top[0].score, 30);
   });
 });
 
