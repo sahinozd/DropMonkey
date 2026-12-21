@@ -65,6 +65,10 @@ public sealed class Art
         SparkleTexture = Load("sparkle");
         HandTexture = Load("hand");
         Sun = Load("sun");
+        ButtonGloss = Load("buttonGloss");
+        Logo = Load("logo");
+        Island = Load("island");
+        Vignette = Load("vignette");
         Font = content.Load<SpriteFont>("Font/Font");
         Big = content.Load<SpriteFont>("Font/Big");
     }
@@ -89,6 +93,10 @@ public sealed class Art
     public Texture2D SparkleTexture { get; }
     public Texture2D HandTexture { get; }
     public Texture2D Sun { get; }
+    public Texture2D ButtonGloss { get; }
+    public Texture2D Logo { get; }
+    public Texture2D Island { get; }
+    public Texture2D Vignette { get; }
     public SpriteFont Font { get; }
     public SpriteFont Big { get; }
 
@@ -203,14 +211,15 @@ public sealed class Art
             r.Offset(0, 7);
         }
 
-        NineSlice(sb, ButtonTexture, r, tint ?? Color.White);
+        NineSlice(sb, ButtonTexture, r, tint ?? new Color(60, 160, 245));
+        NineSlice(sb, ButtonGloss, r, Color.White);
         if (icon != null)
         {
             icon(r.Center.ToVector2());
         }
         else
         {
-            Text(sb, label, r.Center.ToVector2() + new Vector2(0, 2), px * Math.Min(1, r.Height / 120f), Navy, false);
+            Text(sb, label, r.Center.ToVector2() - new Vector2(0, 3), px * Math.Min(1, r.Height / 120f), Color.White);
         }
     }
 

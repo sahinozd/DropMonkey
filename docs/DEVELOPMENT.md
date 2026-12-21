@@ -84,6 +84,9 @@ day-to-night sky, sun rays, stars, birds, three cloud layers, speed lines,
 particles and confetti. Text uses Lilita One
 ([Artwork/Fonts](../Artwork/Fonts)), built into two sprite fonts in
 [Content/Assets/Font](../Content/Assets/Font).
+The title logo, candy buttons, floating islands and the vignette come from the same
+script; the logo is drawn with Lilita One, so it needs the font file in
+[Artwork/Fonts](../Artwork/Fonts).
 
 The 2014 sounds are in [Content/Assets/Sounds](../Content/Assets/Sounds). There
 is no music during play. [Audio.cs](../Source/Shared/Services/Audio.cs) mixes

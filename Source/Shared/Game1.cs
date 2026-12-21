@@ -713,8 +713,11 @@ public sealed class Game1 : Game
     private void DrawMenu()
     {
         float bounce = MathF.Abs(MathF.Sin(_time * 2.4f)) * 14;
-        _art.WaveText(_sb, "DROP", new Vector2(C, 190 - (bounce * 0.3f)), 17, Art.Yellow, _time);
-        _art.WaveText(_sb, "MONKEY", new Vector2(C, 330), 15, Color.White, _time - 0.6f);
+        float wobble = MathF.Sin(_time * 2.2f);
+        float intro = Math.Min(1, _stateTime * 3);
+        float pop = 1 + (2.7f * MathF.Pow(intro - 1, 3)) + (1.7f * MathF.Pow(intro - 1, 2));
+        _sb.Draw(_art.Logo, new Vector2(C, 250 - (bounce * 0.3f)), null, Color.White, wobble * 0.025f,
+            new Vector2(_art.Logo.Width, _art.Logo.Height) / 2, 0.98f * pop * (1 + (wobble * 0.015f)), SpriteEffects.None, 0);
         _art.MonkeySprite(_sb, new Vector2(200, 520 + (MathF.Sin(_time * 2) * 20)), 0, _time, 1.4f, MathF.Sin(_time * 1.6f) * 0.35f);
         _art.BananaSprite(_sb, new Vector2(380, 600), _time, true, 1);
         Button(SoundButton, "", c => _art.SpeakerIcon(_sb, c, _save.SoundOn, _time));
@@ -814,7 +817,7 @@ public sealed class Game1 : Game
         float s = 1 + (2.7f * MathF.Pow(t - 1, 3)) + (1.7f * MathF.Pow(t - 1, 2));
         var scaled = new Rectangle((int)(r.Center.X - (r.Width * s / 2)), (int)(r.Center.Y - (r.Height * s / 2)), (int)(r.Width * s), (int)(r.Height * s));
         bool primary = r == PlayButton || r == AgainButton || r == NameOkButton;
-        Color? tint = primary ? new Color(255, 226, 110) : null;
+        Color? tint = primary ? new Color(110, 205, 60) : null;
         if (s > 0.05f)
         {
             _art.Button(_sb, scaled, label, _input.Down && r.Contains(_input.Position), icon, 7, tint);

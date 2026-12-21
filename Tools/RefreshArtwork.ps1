@@ -387,6 +387,140 @@ public static class DropMonkeyArtwork
         }
     }
 
+    // Candy button, 96x96 and tintable: a light body over a darker lip. The gloss is a
+    // separate untinted overlay so it stays white on every color.
+    static void CandyButton(Graphics g)
+    {
+        using (var lip = Rounded(3, 12, 90, 81, 28)) { using (var pen = new Pen(Color.FromArgb(50, 50, 50), 6)) g.DrawPath(pen, lip); Fill(g, lip, Color.FromArgb(120, 120, 120)); }
+        using (var body = Rounded(3, 3, 90, 80, 28))
+        {
+            using (var pen = new Pen(Color.FromArgb(50, 50, 50), 6)) g.DrawPath(pen, body);
+            using (var brush = new LinearGradientBrush(new RectangleF(3, 2, 90, 82), Color.FromArgb(255, 255, 255), Color.FromArgb(200, 200, 200), 90f))
+                g.FillPath(brush, body);
+        }
+    }
+
+    static void CandyGloss(Graphics g)
+    {
+        using (var gloss = Rounded(12, 8, 72, 22, 11))
+        using (var brush = new LinearGradientBrush(new RectangleF(12, 7, 72, 24), Color.FromArgb(190, 255, 255, 255), Color.FromArgb(40, 255, 255, 255), 90f))
+            g.FillPath(brush, gloss);
+    }
+
+    // The title logo: Lilita One letters with a gradient face, gloss, a thick outline and a
+    // 3D extrusion, plus a banana tucked next to DROP.
+    static void Logo(Graphics g, string fontFile)
+    {
+        using (var fonts = new System.Drawing.Text.PrivateFontCollection())
+        {
+            fonts.AddFontFile(fontFile);
+            LogoLine(g, fonts.Families[0], "DROP", 200, 20, Color.FromArgb(255, 246, 150), Color.FromArgb(255, 168, 20), Color.FromArgb(200, 92, 14));
+            LogoLine(g, fonts.Families[0], "MONKEY", 168, 196, Color.White, Color.FromArgb(178, 214, 255), Color.FromArgb(30, 96, 200));
+        }
+
+        GraphicsState s = g.Save();
+        g.TranslateTransform(612, 20);
+        g.RotateTransform(28);
+        g.ScaleTransform(1.15f, 1.15f);
+        Banana(g, false);
+        g.Restore(s);
+    }
+
+    static void LogoLine(Graphics g, FontFamily family, string text, float size, float top, Color light, Color dark, Color side)
+    {
+        using (var path = new GraphicsPath())
+        {
+            path.AddString(text, family, 0, size, new PointF(0, 0), StringFormat.GenericTypographic);
+            RectangleF b = path.GetBounds();
+            using (var m = new Matrix()) { m.Translate(380 - b.Width / 2 - b.X, top - b.Y + 10); path.Transform(m); }
+            b = path.GetBounds();
+            const int depth = 16;
+            using (var pen = new Pen(Outline, 20) { LineJoin = LineJoin.Round })
+                for (int d = depth; d >= 0; d -= 2)
+                    using (var p = Moved(path, 0, d)) g.DrawPath(pen, p);
+            for (int d = depth; d >= 1; d--)
+                using (var p = Moved(path, 0, d)) Fill(g, p, Color.FromArgb(Math.Max(0, side.R - d * 3), Math.Max(0, side.G - d * 3), Math.Max(0, side.B - d * 3)));
+            using (var brush = new LinearGradientBrush(new RectangleF(b.X, b.Y - 1, b.Width, b.Height + 2), light, dark, 90f))
+                g.FillPath(brush, path);
+            GraphicsState s = g.Save();
+            g.SetClip(path, CombineMode.Intersect);
+            using (var gloss = Ellipse(b.X + b.Width / 2, b.Y - b.Height * 0.25f, b.Width * 0.7f, b.Height * 0.62f))
+                Fill(g, gloss, Color.FromArgb(80, 255, 255, 255));
+            g.Restore(s);
+            using (var inner = new Pen(Color.FromArgb(120, 255, 255, 255), 3) { LineJoin = LineJoin.Round })
+            using (var p = Moved(path, 0, 2))
+            {
+                g.SetClip(path, CombineMode.Replace);
+                g.DrawPath(inner, path);
+                g.ResetClip();
+            }
+        }
+    }
+
+    // A small floating jungle island with a palm tree, seen far away behind the clouds.
+    static void Island(Graphics g)
+    {
+        using (var rock = new GraphicsPath())
+        {
+            rock.AddBezier(30, 160, 40, 220, 120, 250, 150, 330);
+            rock.AddBezier(150, 330, 190, 270, 270, 230, 290, 160);
+            rock.CloseFigure();
+            Blob(g, rock, Color.FromArgb(170, 124, 88), Color.FromArgb(86, 58, 46));
+            GraphicsState s = g.Save();
+            g.SetClip(rock, CombineMode.Intersect);
+            using (var pen = new Pen(Color.FromArgb(70, 50, 30, 20), 4))
+            {
+                g.DrawBezier(pen, 40, 200, 110, 210, 170, 190, 280, 205);
+                g.DrawBezier(pen, 80, 245, 130, 252, 190, 236, 250, 240);
+            }
+            g.Restore(s);
+        }
+
+        // Palm tree.
+        using (var trunk = new GraphicsPath())
+        {
+            trunk.AddBezier(196, 156, 206, 120, 214, 90, 232, 58);
+            using (var edge = new Pen(Outline, 22) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(edge, trunk);
+            using (var pen = new Pen(Color.FromArgb(176, 120, 70), 13) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(pen, trunk);
+        }
+
+        var crown = new PointF(232, 58);
+        foreach (float angle in new[] { -150f, -105f, -60f, -15f, 30f, 200f })
+        {
+            double a = angle * Math.PI / 180;
+            var tip = new PointF(crown.X + (float)(Math.Cos(a) * 78), crown.Y + (float)(Math.Sin(a) * 50) + 26);
+            var mid = new PointF((crown.X + tip.X) / 2 + (float)(Math.Sin(a) * 18), (crown.Y + tip.Y) / 2 - 18);
+            using (var leaf = new GraphicsPath())
+            {
+                leaf.AddBezier(crown, new PointF(mid.X, mid.Y - 14), new PointF(tip.X, tip.Y - 10), tip);
+                leaf.AddBezier(tip, new PointF(tip.X, tip.Y + 6), new PointF(mid.X, mid.Y + 12), crown);
+                leaf.CloseFigure();
+                Blob(g, leaf, Color.FromArgb(130, 220, 70), Color.FromArgb(40, 140, 50), 3);
+            }
+        }
+
+        using (var nut = Ellipse(226, 66, 8, 8)) Blob(g, nut, Color.FromArgb(150, 100, 50), Color.FromArgb(90, 56, 30), 3);
+        using (var nut = Ellipse(240, 68, 8, 8)) Blob(g, nut, Color.FromArgb(150, 100, 50), Color.FromArgb(90, 56, 30), 3);
+
+        // Grass top and bushes.
+        using (var bush = Ellipse(80, 146, 30, 22)) Blob(g, bush, Color.FromArgb(120, 210, 70), Color.FromArgb(50, 140, 50));
+        using (var bush = Ellipse(112, 140, 24, 20)) Blob(g, bush, Color.FromArgb(140, 225, 80), Color.FromArgb(60, 150, 50));
+        using (var grass = Ellipse(160, 162, 134, 20)) Blob(g, grass, Color.FromArgb(150, 230, 80), Color.FromArgb(70, 160, 50));
+        using (var drip = new SolidBrush(Color.FromArgb(80, 170, 55)))
+            for (int x = 50; x < 280; x += 26) g.FillEllipse(drip, x, 170 + (x % 3) * 3, 12, 16);
+    }
+
+    // Edge darkening: transparent middle, soft navy corners.
+    static void Vignette(Graphics g)
+    {
+        using (var back = new SolidBrush(Color.FromArgb(150, 6, 20, 60))) g.FillRectangle(back, 0, 0, 128, 128);
+        g.CompositingMode = CompositingMode.SourceCopy;
+        using (var oval = Ellipse(64, 64, 92, 92))
+        using (var brush = new PathGradientBrush(oval) { CenterColor = Color.FromArgb(0, 6, 20, 60), SurroundColors = new[] { Color.FromArgb(150, 6, 20, 60) }, FocusScales = new PointF(0.55f, 0.55f) })
+            g.FillPath(brush, oval);
+        g.CompositingMode = CompositingMode.SourceOver;
+    }
+
     // A 96x96 nine-slice frame: navy outline, white-to-blue fill and a glossy top.
     static void NineSlice(Graphics g, bool panel)
     {
@@ -398,16 +532,16 @@ public static class DropMonkeyArtwork
             using (var gloss = Rounded(15, 13, 66, 28, 14)) Fill(g, gloss, Color.FromArgb(150, 255, 255, 255));
     }
 
-    static void Icon(Graphics g, string name)
+    static void Icon(Graphics g, string name, Color ink)
     {
-        using (var brush = new SolidBrush(Navy))
+        using (var brush = new SolidBrush(ink))
         {
             if (name == "play")
             {
                 using (var p = new GraphicsPath())
                 {
                     p.AddPolygon(new[] { new PointF(30, 16), new PointF(30, 112), new PointF(108, 64) });
-                    using (var pen = new Pen(Navy, 16) { LineJoin = LineJoin.Round }) g.DrawPath(pen, p);
+                    using (var pen = new Pen(ink, 16) { LineJoin = LineJoin.Round }) g.DrawPath(pen, p);
                     g.FillPath(brush, p);
                 }
             }
@@ -420,7 +554,7 @@ public static class DropMonkeyArtwork
                     g.FillPath(brush, cup);
                 }
 
-                using (var pen = new Pen(Navy, 9)) { g.DrawArc(pen, 8, 14, 32, 34, 90, 180); g.DrawArc(pen, 88, 14, 32, 34, 270, 180); }
+                using (var pen = new Pen(ink, 9)) { g.DrawArc(pen, 8, 14, 32, 34, 90, 180); g.DrawArc(pen, 88, 14, 32, 34, 270, 180); }
                 g.FillRectangle(brush, 56, 76, 16, 22);
                 using (var foot = Rounded(34, 96, 60, 20, 6)) g.FillPath(brush, foot);
                 using (var star = new SolidBrush(Color.FromArgb(255, 214, 40)))
@@ -430,13 +564,22 @@ public static class DropMonkeyArtwork
             {
                 g.FillRectangle(brush, 14, 46, 24, 36);
                 g.FillPolygon(brush, new[] { new PointF(34, 46), new PointF(66, 18), new PointF(66, 110), new PointF(34, 82) });
-                using (var pen = new Pen(name == "mute" ? Color.FromArgb(230, 40, 40) : Navy, 9) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (var pen = new Pen(name == "mute" ? Color.FromArgb(230, 40, 40) : ink, 9) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 {
                     if (name == "mute") { g.DrawLine(pen, 80, 44, 112, 84); g.DrawLine(pen, 112, 44, 80, 84); }
                     else { g.DrawArc(pen, 58, 38, 30, 52, -60, 120); g.DrawArc(pen, 60, 22, 52, 84, -60, 120); }
                 }
             }
         }
+    }
+
+    static void IconWithShadow(Graphics g, string name)
+    {
+        g.ScaleTransform(0.86f, 0.86f);
+        g.TranslateTransform(10, 14);
+        Icon(g, name, Color.FromArgb(110, 8, 24, 70));
+        g.TranslateTransform(0, -6);
+        Icon(g, name, Color.White);
     }
 
     static PointF[] Star(float cx, float cy, float outer, float inner)
@@ -477,7 +620,7 @@ public static class DropMonkeyArtwork
         }
     }
 
-    public static void Render(string dir)
+    public static void Render(string dir, string font)
     {
         Directory.CreateDirectory(dir);
         Save(dir, "monkey", 240 * 8, 240, g =>
@@ -497,12 +640,16 @@ public static class DropMonkeyArtwork
         Save(dir, "floorEdge", 96, 96, g => Floor(g, 96, true));
         Save(dir, "cloudLarge", 380, 170, g => Cloud(g, new[] { new[] { 70f, 112, 44 }, new[] { 140f, 86, 56 }, new[] { 222f, 78, 60 }, new[] { 304f, 108, 46 } }, 380, 170));
         Save(dir, "cloudSmall", 240, 120, g => Cloud(g, new[] { new[] { 56f, 80, 32 }, new[] { 116f, 60, 42 }, new[] { 182f, 80, 32 } }, 240, 120));
-        Save(dir, "button", 96, 96, g => NineSlice(g, false));
+        Save(dir, "button", 96, 96, CandyButton);
+        Save(dir, "buttonGloss", 96, 96, CandyGloss);
+        Save(dir, "logo", 760, 420, g => Logo(g, font));
+        Save(dir, "island", 320, 380, g => { g.TranslateTransform(0, 40); Island(g); });
+        Save(dir, "vignette", 128, 128, Vignette);
         Save(dir, "panel", 96, 96, g => NineSlice(g, true));
-        Save(dir, "iconPlay", 128, 128, g => Icon(g, "play"));
-        Save(dir, "iconTrophy", 128, 128, g => Icon(g, "trophy"));
-        Save(dir, "iconSound", 128, 128, g => Icon(g, "sound"));
-        Save(dir, "iconMute", 128, 128, g => Icon(g, "mute"));
+        Save(dir, "iconPlay", 128, 128, g => IconWithShadow(g, "play"));
+        Save(dir, "iconTrophy", 128, 128, g => IconWithShadow(g, "trophy"));
+        Save(dir, "iconSound", 128, 128, g => IconWithShadow(g, "sound"));
+        Save(dir, "iconMute", 128, 128, g => IconWithShadow(g, "mute"));
         Save(dir, "sun", 256, 256, Sun);
         Save(dir, "sparkle", 64, 64, Sparkle);
         Save(dir, "hand", 144, 160, Hand);
@@ -512,5 +659,5 @@ public static class DropMonkeyArtwork
 
 $target = Join-Path $PSScriptRoot '..\Content\Assets\Sprites'
 Get-ChildItem $target -Filter *.png -ErrorAction SilentlyContinue | Remove-Item
-[DropMonkeyArtwork]::Render((Resolve-Path $target).Path)
+[DropMonkeyArtwork]::Render((Resolve-Path $target).Path, (Resolve-Path (Join-Path $PSScriptRoot "..\Artwork\Fonts\LilitaOne-Regular.ttf")).Path)
 Write-Host "Sprites written to $target"
