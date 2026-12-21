@@ -4,21 +4,22 @@ using Microsoft.Xna.Framework.Content;
 namespace DropMonkey.Services;
 
 /// <summary>
-/// The original Drop Monkey sounds (intro jingle, wind, floor ding, banana, crash), plus a
-/// chiptune soundtrack and fanfares synthesized at startup, so no extra audio files are needed.
+/// The 2014 Drop Monkey sounds, mixed for play: the intro jingle on the menu, wind that grows
+/// with speed while falling, a soft whoosh through every gap, a banana sound that rises with
+/// the combo, and a clear crash.
 /// </summary>
 public sealed class GameSound
 {
+    private readonly Random _random = new();
     private readonly SoundEffect _banana;
     private readonly SoundEffect _pass;
     private readonly SoundEffect _failure;
-    private readonly SoundEffect _speedUp;
-    private readonly SoundEffect _golden;
+    private readonly SoundEffect _whoosh;
+    private readonly SoundEffect _thump;
     private readonly SoundEffectInstance _wind;
     private readonly SoundEffectInstance _intro;
-    private readonly SoundEffectInstance _music;
 
-    /// <summary>Loads the original sounds and synthesizes the music.</summary>
+    /// <summary>Loads the original sounds and renders the whoosh and crash thump.</summary>
     /// <param name="content">Content manager to load from.</param>
     public GameSound(ContentManager content)
     {
@@ -27,39 +28,45 @@ public sealed class GameSound
         _failure = content.Load<SoundEffect>("Sounds/failure");
         _wind = content.Load<SoundEffect>("Sounds/wind").CreateInstance();
         _intro = content.Load<SoundEffect>("Sounds/intro").CreateInstance();
-        _music = Synth.Soundtrack().CreateInstance();
-        _speedUp = Synth.Arpeggio([72, 76, 79, 84, 88], 0.07f);
-        _golden = Synth.Arpeggio([84, 88, 91, 96], 0.045f);
-        _wind.IsLooped = _intro.IsLooped = _music.IsLooped = true;
+        _whoosh = Synth.Whoosh();
+        _thump = Synth.Thump();
+        _wind.IsLooped = _intro.IsLooped = true;
     }
 
     public bool On { get; set; } = true;
 
     /// <summary>Banana pickup: the original sound, pitched up as the combo grows.</summary>
-    public void Banana(int combo, bool golden)
+    public void Banana(int combo, bool golden) =>
+        Play(_banana, golden ? 1 : 0.8f, Math.Min(((combo - 1) * 0.08f) + (golden ? 0.25f : 0), 0.7f));
+
+    /// <summary>Passing a floor: a soft whoosh with the original ding underneath.</summary>
+    public void Pass()
     {
-        Play(_banana, 0.8f, Math.Min((combo - 1) * 0.08f, 0.6f));
-        if (golden)
-        {
-            Play(_golden, 0.5f, 0);
-        }
+        Play(_whoosh, 0.55f, (_random.NextSingle() * 0.3f) - 0.15f);
+        Play(_pass, 0.22f, 0);
     }
 
-    public void Pass() => Play(_pass, 0.35f, 0);
+    /// <summary>Every ten floors: the ding, brighter, with a bigger whoosh.</summary>
+    public void SpeedUp()
+    {
+        Play(_pass, 0.6f, 0.5f);
+        Play(_whoosh, 0.8f, -0.3f);
+    }
 
-    public void SpeedUp() => Play(_speedUp, 0.55f, 0);
+    public void Crash()
+    {
+        Play(_thump, 0.9f, 0);
+        Play(_failure, 0.9f, 0);
+    }
 
-    public void Crash() => Play(_failure, 0.9f, 0);
-
-    /// <summary>Switches between menu jingle, in-game music with wind, and silence.</summary>
+    /// <summary>Menu jingle on the menus; wind, louder with speed, during a run.</summary>
     /// <param name="falling">True while a run is in progress.</param>
-    /// <param name="depth">Run depth 0..1: the music speeds up and the wind gets louder.</param>
+    /// <param name="depth">Run depth 0..1.</param>
     public void Ambience(bool falling, float depth)
     {
         Loop(_intro, On && !falling, 0.4f);
-        Loop(_music, On && falling, 0.4f);
-        Loop(_wind, On && falling, 0.1f + (depth * 0.3f));
-        _music.Pitch = Math.Clamp(depth * 0.3f, 0, 1);
+        Loop(_wind, On && falling, 0.2f + (depth * 0.5f));
+        _wind.Pitch = depth * 0.25f;
     }
 
     private static void Loop(SoundEffectInstance sound, bool play, float volume)
@@ -84,114 +91,46 @@ public sealed class GameSound
     }
 }
 
-/// <summary>A tiny chiptune synthesizer: square lead, triangle bass and noise drums.</summary>
+/// <summary>Renders the two short sounds the 2014 game did not have: a whoosh and a crash thump.</summary>
 public static class Synth
 {
     private const int Rate = 22050;
 
-    // Eight bars of eighth notes. MIDI note numbers; 0 holds the previous note, -1 is a rest.
-    private static readonly int[] Melody =
-    [
-        72, 76, 79, 76, 81, 79, 76, 72,
-        77, 81, 84, 81, 79, 77, 76, 74,
-        74, 79, 83, 79, 81, 83, 84, 83,
-        84, 0, 79, 0, 76, 0, -1, -1,
-        81, 84, 88, 84, 83, 81, 79, 76,
-        77, 81, 84, 81, 79, 77, 76, 77,
-        79, 79, 81, 83, 84, 83, 81, 83,
-        84, 0, 76, 79, 84, 0, -1, -1,
-    ];
-
-    private static readonly int[] BassRoots = [48, 41, 43, 48, 45, 41, 43, 48];
-
-    /// <summary>Renders the looping in-game soundtrack (about 14 seconds at 140 BPM).</summary>
-    /// <returns>A sound effect to loop.</returns>
-    public static SoundEffect Soundtrack()
+    /// <summary>Filtered noise that swells and fades, like air rushing past.</summary>
+    public static SoundEffect Whoosh()
     {
-        const float step = 60f / 140 / 2;
-        int stepSamples = (int)(step * Rate);
-        var mix = new float[stepSamples * Melody.Length];
-        var noise = new Random(1);
-        int held = 72;
-        for (int s = 0; s < Melody.Length; s++)
+        int length = (int)(0.35f * Rate);
+        var mix = new float[length];
+        var random = new Random(2);
+        float low = 0, band = 0;
+        for (int i = 0; i < length; i++)
         {
-            int start = s * stepSamples;
-            if (Melody[s] > 0)
-            {
-                held = Melody[s];
-                int length = stepSamples;
-                while (s + (length / stepSamples) < Melody.Length && Melody[s + (length / stepSamples)] == 0)
-                {
-                    length += stepSamples;
-                }
-
-                Tone(mix, start, length, Freq(held), 0.16f, square: true);
-            }
-
-            int bass = BassRoots[s / 8] + (s % 4 == 2 ? 12 : 0);
-            if (s % 2 == 0)
-            {
-                Tone(mix, start, stepSamples * 2, Freq(bass), 0.22f, square: false);
-            }
-
-            int beat = s % 8;
-            if (beat is 0 or 4)
-            {
-                Kick(mix, start);
-            }
-
-            Noise(mix, start, beat is 2 or 6 ? 0.13f : 0.04f, beat is 2 or 6 ? 0.12f : 0.03f, noise);
+            float t = i / (float)length;
+            float cutoff = 0.02f + (0.18f * MathF.Sin(t * MathF.PI));
+            float noise = (random.NextSingle() * 2) - 1;
+            low += cutoff * band;
+            float high = noise - low - (0.6f * band);
+            band += cutoff * high;
+            mix[i] = band * 0.9f * MathF.Pow(MathF.Sin(t * MathF.PI), 1.5f);
         }
 
         return ToSound(mix);
     }
 
-    /// <summary>Renders a quick rising arpeggio, for fanfares.</summary>
-    /// <param name="notes">MIDI notes to play in order.</param>
-    /// <param name="noteSeconds">Length of each note.</param>
-    /// <returns>The rendered sound.</returns>
-    public static SoundEffect Arpeggio(int[] notes, float noteSeconds)
+    /// <summary>A short, low impact under the original crash sound.</summary>
+    public static SoundEffect Thump()
     {
-        int n = (int)(noteSeconds * Rate);
-        var mix = new float[(n * notes.Length) + (Rate / 5)];
-        for (int i = 0; i < notes.Length; i++)
-        {
-            Tone(mix, i * n, i == notes.Length - 1 ? n * 4 : n, Freq(notes[i]), 0.3f, square: true);
-        }
-
-        return ToSound(mix);
-    }
-
-    private static float Freq(int midi) => 440f * MathF.Pow(2, (midi - 69) / 12f);
-
-    private static void Tone(float[] mix, int start, int length, float freq, float volume, bool square)
-    {
-        for (int i = 0; i < length && start + i < mix.Length; i++)
-        {
-            float phase = (i * freq / Rate) % 1;
-            float wave = square ? (phase < 0.25f ? 1 : -1) : (4 * MathF.Abs(phase - 0.5f)) - 1;
-            float envelope = Math.Min(1, i / 60f) * MathF.Exp(-2.2f * i / length) * Math.Min(1, (length - i) / 200f);
-            mix[start + i] += wave * volume * envelope;
-        }
-    }
-
-    private static void Kick(float[] mix, int start)
-    {
-        int length = Rate / 8;
-        for (int i = 0; i < length && start + i < mix.Length; i++)
+        int length = (int)(0.3f * Rate);
+        var mix = new float[length];
+        var random = new Random(3);
+        for (int i = 0; i < length; i++)
         {
             float t = i / (float)Rate;
-            mix[start + i] += MathF.Sin(MathF.Tau * (120 - (500 * t)) * t) * 0.35f * (1 - (i / (float)length));
+            float fade = 1 - (i / (float)length);
+            mix[i] = ((MathF.Sin(MathF.Tau * (90 - (140 * t)) * t) * 0.8f) + (((random.NextSingle() * 2) - 1) * 0.25f * fade)) * fade * fade;
         }
-    }
 
-    private static void Noise(float[] mix, int start, float seconds, float volume, Random random)
-    {
-        int length = (int)(seconds * Rate);
-        for (int i = 0; i < length && start + i < mix.Length; i++)
-        {
-            mix[start + i] += ((random.NextSingle() * 2) - 1) * volume * (1 - (i / (float)length));
-        }
+        return ToSound(mix);
     }
 
     private static SoundEffect ToSound(float[] mix)

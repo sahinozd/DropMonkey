@@ -10,8 +10,10 @@
 
 Drop Monkey is an endless falling game built with [MonoGame](https://monogame.net/).
 It started life in 2014 on Windows Phone and Android. This is the remastered
-version: the original pixel art with modern effects, a chiptune soundtrack that
-speeds up as you fall, smoother controls and a working world scoreboard.
+version: the same helmeted monkey, bananas and brick floors, redrawn as smooth
+HD cartoon art with flapping, blinking and dizzy animations, a sky that turns
+from day to starry night as you fall, the original sounds remixed, smoother
+controls and a working world scoreboard.
 
 <p>
   <img src="docs/images/menu.png" alt="Main menu" width="190">
@@ -103,10 +105,10 @@ dotnet test .\Tests\DropMonkey.Tests.csproj
 
 | Directory | Contents |
 | --- | --- |
-| [Source](Source) | Shared gameplay, rendering, pixel font, chiptune synth, input, saving and scoreboard client |
+| [Source](Source) | Shared gameplay, rendering, effects, sound mix, input, saving and scoreboard client |
 | [Platforms](Platforms) | Windows and Android hosts |
 | [Server](Server) | World scoreboard API (Cloudflare Worker + D1) |
-| [Content](Content) | The 2014 sprites and sounds, and the content pipeline |
+| [Content](Content) | The HD sprites, the Lilita One font, the 2014 sounds and the content pipeline |
 | [Artwork](Artwork) | Icon master and the original 2014 artwork |
 | [Resources](Resources) | App identity, icons and launch resources |
 | [Tests](Tests) | Gameplay and scoreboard rule tests |
@@ -118,7 +120,7 @@ generation and validation commands.
 
 Drop Monkey was created by **Sahin Ozdemir**. It was first released in 2014 for
 Windows Phone and Android, and remastered in 2026 for Windows and Android. The
-pixel art, sounds and game design are from the 2014 original. The game's About
+characters, sounds and game design are from the 2014 original. The game's About
 screen shows the version, credits and links.
 
 Copyright © 2014-2026 Sahin Ozdemir.

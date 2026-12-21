@@ -58,6 +58,9 @@ public sealed class Game1 : Game
     private float _shake;
     private float _flash;
     private float _banner;
+    private float _fade;
+    private float _scorePop;
+    private int _lastScore;
     private bool _newBest;
     private bool _backRequested;
     private bool _editingName;
@@ -167,6 +170,14 @@ public sealed class Game1 : Game
         _shake = Math.Max(0, _shake - (dt * 2.5f));
         _flash = Math.Max(0, _flash - (dt * 3));
         _banner = Math.Max(0, _banner - dt);
+        _fade = Math.Max(0, _fade - (dt * 4));
+        _scorePop = Math.Max(0, _scorePop - (dt * 5));
+        if (_run.Score != _lastScore)
+        {
+            _scorePop = _run.Score > _lastScore ? 1 : 0;
+            _lastScore = _run.Score;
+        }
+
         bool inRun = Screen is Screen.Ready or Screen.Playing or Screen.Paused;
         _scenery.Depth = MathHelper.Lerp(_scenery.Depth, inRun || Screen is Screen.Crashed or Screen.GameOver ? _run.Depth : 0, dt * 2);
         _scenery.Rush = Screen == Screen.Playing ? 0.2f + _run.Depth : 0;
@@ -338,6 +349,8 @@ public sealed class Game1 : Game
                 case RunEventKind.FloorPassed:
                     _sound.Pass();
                     _scenery.Burst(new Vector2(e.X, DropRun.MonkeyY - 50), Color.White, 10, 260, -200);
+                    _scenery.Burst(new Vector2(e.X - 90, e.Y + 30), new Color(200, 120, 60), 8, 240);
+                    _scenery.Burst(new Vector2(e.X + 90, e.Y + 30), new Color(200, 120, 60), 8, 240);
                     if (_run.FloorsPassed % 10 == 0)
                     {
                         _sound.SpeedUp();
@@ -378,6 +391,11 @@ public sealed class Game1 : Game
     private void FinishRun()
     {
         _newBest = _run.Score > _save.Best;
+        if (_newBest)
+        {
+            _scenery.ConfettiShower();
+        }
+
         _save.Best = Math.Max(_save.Best, _run.Score);
         SaveStore.Save(_save);
         _globalStatus = !_scoreboard.Enabled ? "" : _run.Score == 0 ? "SCORE A POINT TO JOIN THE WORLD BOARD" : "";
@@ -486,6 +504,11 @@ public sealed class Game1 : Game
 
     private void Go(Screen screen)
     {
+        if (screen is Screen.Menu or Screen.Scores or Screen.About or Screen.Ready)
+        {
+            _fade = 1;
+        }
+
         Screen = screen;
         _stateTime = 0;
     }
@@ -549,7 +572,7 @@ public sealed class Game1 : Game
     {
         GraphicsDevice.SetRenderTarget(_target);
         Vector2 shake = _shake > 0 ? new Vector2(MathF.Sin(_time * 90), MathF.Cos(_time * 77)) * 20 * _shake * _shake : Vector2.Zero;
-        _sb.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Matrix.CreateTranslation(shake.X, shake.Y, 0));
+        _sb.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Matrix.CreateTranslation(shake.X, shake.Y, 0));
         _scenery.DrawBack(_sb, _art, _time);
         switch (Screen)
         {
@@ -570,6 +593,11 @@ public sealed class Game1 : Game
         if (_editingName)
         {
             DrawNameEntry();
+        }
+
+        if (_fade > 0)
+        {
+            _art.Rect(_sb, -40, -40, W + 80, H + 80, new Color(14, 40, 90) * _fade);
         }
 
         if (_flash > 0)
@@ -604,13 +632,11 @@ public sealed class Game1 : Game
         {
             for (int i = _trail.Length - 1; i > 0; i--)
             {
-                _sb.Draw(_art.Monkey, _trail[i] - new Vector2(0, i * 16), null, Color.White * (0.22f / i), 0,
-                    new Vector2(_art.Monkey.Width, _art.Monkey.Height) / 2, 1.2f, SpriteEffects.None, 0);
+                _sb.Draw(_art.Monkey, _trail[i] - new Vector2(0, i * 18), new Rectangle(0, 0, 240, 240), Color.White * (0.2f / i), 0, new Vector2(120), 0.67f, SpriteEffects.None, 0);
             }
         }
 
-        _art.MonkeySprite(_sb, new Vector2(_run.MonkeyX, monkeyY), crashed ? 0 : _run.Velocity, _time, 1.2f,
-            Screen == Screen.Crashed ? _stateTime * 9 : 0);
+        _art.MonkeySprite(_sb, new Vector2(_run.MonkeyX, monkeyY), crashed ? 0 : _run.Velocity, _time, 1.2f, Screen == Screen.Crashed ? _stateTime * 9 : 0, crashed);
         _scenery.DrawFront(_sb, _art);
 
         foreach ((string text, Vector2 at, Color color, float life) in _popups)
@@ -620,7 +646,7 @@ public sealed class Game1 : Game
 
         if (Screen is Screen.Playing or Screen.Paused or Screen.Crashed)
         {
-            _art.Text(_sb, _run.Score.ToString(), new Vector2(C, 100), 12, Color.White);
+            _art.Text(_sb, _run.Score.ToString(), new Vector2(C, 100), 12 * (1 + (_scorePop * 0.35f)), Color.White);
             if (_run.Combo > 1)
             {
                 _art.Text(_sb, $"BANANA COMBO X{_run.Combo}", new Vector2(C, 180), 4, Art.Yellow);
@@ -636,7 +662,9 @@ public sealed class Game1 : Game
         if (Screen == Screen.Ready)
         {
             _art.Text(_sb, "GET\nREADY", new Vector2(C, 660), 15 + MathF.Sin(_time * 6), Art.Lime);
-            _sb.Draw(_art.Instructions, new Rectangle((int)(MathF.Sin(_time * 3) * 40), 0, W, H), Color.White);
+            float sway = MathF.Sin(_time * 3) * 110;
+            _art.Hand(_sb, new Vector2(C + sway, 900));
+            _art.Text(_sb, "DRAG TO STEER", new Vector2(C, 1110), 5, Color.White);
         }
         else if (Screen == Screen.Paused)
         {
@@ -685,16 +713,16 @@ public sealed class Game1 : Game
     private void DrawMenu()
     {
         float bounce = MathF.Abs(MathF.Sin(_time * 2.4f)) * 14;
-        _art.Text(_sb, "DROP", new Vector2(C, 200 - bounce), 18, Art.Title);
-        _art.Text(_sb, "MONKEY", new Vector2(C, 340 - (bounce * 0.6f)), 18, Art.Title);
+        _art.WaveText(_sb, "DROP", new Vector2(C, 190 - (bounce * 0.3f)), 17, Art.Yellow, _time);
+        _art.WaveText(_sb, "MONKEY", new Vector2(C, 330), 15, Color.White, _time - 0.6f);
         _art.MonkeySprite(_sb, new Vector2(200, 520 + (MathF.Sin(_time * 2) * 20)), 0, _time, 1.4f, MathF.Sin(_time * 1.6f) * 0.35f);
         _art.BananaSprite(_sb, new Vector2(380, 600), _time, true, 1);
-        Pressable(SoundButton, r => _art.SpeakerIcon(_sb, r.Center.ToVector2(), _save.SoundOn, _time));
+        Button(SoundButton, "", c => _art.SpeakerIcon(_sb, c, _save.SoundOn, _time));
         _art.Text(_sb, $"BEST {_save.Best}", new Vector2(C, 680), 5, Color.White);
         Button(PlayButton, "", c => _art.PlayIcon(_sb, c));
         Button(ScoresButton, "", c => _art.PodiumIcon(_sb, c));
         Button(AboutButton, "ABOUT");
-        _art.Text(_sb, "COPYRIGHT 2014-2026\nSAHIN OZDEMIR", new Vector2(C, 1200), 4.5f, Art.Shadow, false);
+        _art.Text(_sb, "© 2014-2026 SAHIN OZDEMIR", new Vector2(C, 1215), 4, Color.White);
     }
 
     private void DrawScores()
@@ -728,7 +756,7 @@ public sealed class Game1 : Game
                 Left($"{entry.Rank}.", panel.X + 30, y);
                 Left(entry.Name, panel.X + 140, y);
                 string score = $"{entry.Score} PTS";
-                Left(score, panel.Right - 30 - PixelFont.Measure(score, 4).X, y);
+                Left(score, panel.Right - 30 - _art.Measure(score, 4).X, y);
             }
         }
 
@@ -751,8 +779,8 @@ public sealed class Game1 : Game
         _art.Text(_sb, $"VERSION {Version}", new Vector2(C, y + 130), 4, Art.Navy, false);
         _art.Text(_sb, "CREATED BY", new Vector2(C, y + 205), 4, Art.Navy, false);
         _art.Text(_sb, Author.ToUpperInvariant(), new Vector2(C, y + 260), 7, Art.Navy, false);
-        _art.Text(_sb, "FIRST RELEASED IN 2014 FOR\nWINDOWS PHONE AND ANDROID\n\nREMASTERED IN 2026 FOR\nWINDOWS AND ANDROID", new Vector2(C, y + 390), 3.5f, Art.Navy, false);
-        _art.Text(_sb, "COPYRIGHT 2014-2026\nSAHIN OZDEMIR", new Vector2(C, y + 505), 3.5f, Art.Navy, false);
+        _art.Text(_sb, "FIRST RELEASED IN 2014 FOR\nWINDOWS PHONE AND ANDROID\n\nREMASTERED IN 2026 FOR\nWINDOWS AND ANDROID", new Vector2(C, y + 385), 3.2f, Art.Navy, false);
+        _art.Text(_sb, "© 2014-2026 SAHIN OZDEMIR", new Vector2(C, y + 520), 3.5f, Art.Navy, false);
         _art.Text(_sb, "CODE AND ART: MIT LICENSE", new Vector2(C, y + 565), 3.5f, Art.Navy, false);
         _art.Text(_sb, "THANKS FOR PLAYING!", new Vector2(C, y + 612), 4, Art.Red, false);
         Button(GitHubButton, "GITHUB");
@@ -777,18 +805,20 @@ public sealed class Game1 : Game
     }
 
     private void Left(string text, float x, float y) =>
-        _art.Text(_sb, text, new Vector2(x + (PixelFont.Measure(text, 4).X / 2), y), 4, Art.Navy, false);
+        _art.Text(_sb, text, new Vector2(x + (_art.Measure(text, 4).X / 2), y), 4, Art.Navy, false);
 
-    private void Button(Rectangle r, string label, Action<Vector2>? icon = null) =>
-        _art.Button(_sb, r, label, _input.Down && r.Contains(_input.Position), icon);
-
-    private void Pressable(Rectangle r, Action<Rectangle> draw)
+    // Buttons pop in one after another (top to bottom) whenever a screen opens.
+    private void Button(Rectangle r, string label, Action<Vector2>? icon = null)
     {
-        if (_input.Down && r.Contains(_input.Position))
+        float t = Math.Clamp((_stateTime - (r.Y / 4000f)) * 4, 0, 1);
+        float s = 1 + (2.7f * MathF.Pow(t - 1, 3)) + (1.7f * MathF.Pow(t - 1, 2));
+        var scaled = new Rectangle((int)(r.Center.X - (r.Width * s / 2)), (int)(r.Center.Y - (r.Height * s / 2)), (int)(r.Width * s), (int)(r.Height * s));
+        bool primary = r == PlayButton || r == AgainButton || r == NameOkButton;
+        Color? tint = primary ? new Color(255, 226, 110) : null;
+        if (s > 0.05f)
         {
-            r.Offset(0, 6);
+            _art.Button(_sb, scaled, label, _input.Down && r.Contains(_input.Position), icon, 7, tint);
         }
-
-        draw(r);
     }
+
 }

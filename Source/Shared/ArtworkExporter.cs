@@ -21,11 +21,11 @@ internal static class ArtworkExporter
         void Icon(SpriteBatch s)
         {
             art.VerticalGradient(s, new Rectangle(0, 0, 512, 512), Art.Sky, new Color(110, 180, 250));
-            s.Draw(art.CloudLarge, new Vector2(20, 40), null, Color.White, 0, Vector2.Zero, 2, SpriteEffects.None, 0);
-            s.Draw(art.CloudSmall, new Vector2(380, 380), null, Color.White, 0, Vector2.Zero, 2, SpriteEffects.None, 0);
-            s.Draw(art.CloudLarge, new Vector2(330, 70), null, Color.White * 0.7f, 0, Vector2.Zero, 1.5f, SpriteEffects.None, 0);
-            art.BananaSprite(s, new Vector2(400, 400), 0.2f, true, 1.6f);
-            s.Draw(art.Monkey, new Vector2(250, 250), null, Color.White, -0.2f, new Vector2(art.Monkey.Width, art.Monkey.Height) / 2, 3.9f, SpriteEffects.None, 0);
+            art.Halo(s, new Vector2(256, 240), 300, Color.White * 0.5f);
+            s.Draw(art.CloudLarge, new Vector2(-40, 330), null, Color.White, 0, Vector2.Zero, 0.9f, SpriteEffects.None, 0);
+            s.Draw(art.CloudSmall, new Vector2(330, 20), null, Color.White * 0.9f, 0, Vector2.Zero, 0.8f, SpriteEffects.None, 0);
+            art.BananaSprite(s, new Vector2(410, 410), 0.2f, true, 1.4f);
+            art.MonkeySprite(s, new Vector2(250, 245), 0, 0.2f, 3.4f, -0.15f);
         }
 
         Save(device, sb, 512, 512, Icon, Path.Combine(root, "Artwork", "AppIconMaster.png"));
@@ -34,8 +34,8 @@ internal static class ArtworkExporter
         {
             string dir = Path.Combine(root, "Resources", "Android", $"drawable-{folder}");
             Save(device, sb, size, 512, Icon, Path.Combine(dir, "icon.png"));
-            Save(device, sb, size * 6, 512, s => s.Draw(art.Monkey, new Vector2(256, 256), null, Color.White, 0, new Vector2(art.Monkey.Width, art.Monkey.Height) / 2, 2.6f, SpriteEffects.None, 0), Path.Combine(dir, "splash.png"));
-            Save(device, sb, size * 25 / 6, 400, s => art.Text(s, "DROP MONKEY", new Vector2(200, 50), 5, Color.White), Path.Combine(dir, "splash_wordmark.png"), size * 25 / 24);
+            Save(device, sb, size * 6, 512, s => art.MonkeySprite(s, new Vector2(256, 256), 0, 0.2f, 2.4f), Path.Combine(dir, "splash.png"));
+            Save(device, sb, size * 25 / 6, 400, s => art.Text(s, "DROP MONKEY", new Vector2(200, 50), 4.5f, Art.Yellow), Path.Combine(dir, "splash_wordmark.png"), size * 25 / 24);
         }
 
         var ico = new List<byte[]>();
@@ -80,7 +80,7 @@ internal static class ArtworkExporter
         var big = new RenderTarget2D(device, w * 4, h * 4);
         device.SetRenderTarget(big);
         device.Clear(Color.Transparent);
-        sb.Begin(samplerState: SamplerState.PointClamp, transformMatrix: Matrix.CreateScale(w * 4f / space));
+        sb.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Matrix.CreateScale(w * 4f / space));
         draw(sb);
         sb.End();
         var target = new RenderTarget2D(device, w, h);

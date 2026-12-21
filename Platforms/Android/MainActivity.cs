@@ -1,3 +1,4 @@
+using Android.Content;
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
@@ -30,6 +31,7 @@ public class MainActivity : AndroidGameActivity
         base.OnCreate(bundle);
 
         _game = new Game1();
+        _game.OpenUrl = url => StartActivity(new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(url)));
         _view = _game.Services.GetService(typeof(View)) as View;
 
         SetContentView(_view);

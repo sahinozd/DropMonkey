@@ -70,19 +70,24 @@ The API is in [Server](../Server). Setup, cost and limits are covered in the
 
 ## Artwork and Audio
 
-The sprites in [Content/Assets/Sprites](../Content/Assets/Sprites) are the 2014
-pixel art. [Art.cs](../Source/Shared/Graphics/Art.cs) draws them crisp
-(point-sampled) with modern touches: squash and stretch, motion trails,
-sparkles and the original framed buttons and panels.
-[Scenery.cs](../Source/Shared/Graphics/Scenery.cs) adds the parallax clouds, the
-day-to-night sky, speed lines and pixel particles. All text uses the built-in
-[PixelFont](../Source/Shared/Graphics/PixelFont.cs).
+The sprites in [Content/Assets/Sprites](../Content/Assets/Sprites) are an HD
+redraw of the 2014 characters. They are painted by
+[Tools/RefreshArtwork.ps1](../Tools/RefreshArtwork.ps1) (GDI+ through PowerShell);
+edit the script and run `pwsh -File Tools/RefreshArtwork.ps1` to regenerate them.
+`monkey.png` is a sheet of eight 240x240 frames: four flaps, lean left, lean
+right, dizzy and blink. [Art.cs](../Source/Shared/Graphics/Art.cs) picks the
+frame, adds squash and stretch, halos and sparkles, and draws the 9-slice
+buttons and panels. [Scenery.cs](../Source/Shared/Graphics/Scenery.cs) adds the
+day-to-night sky, sun rays, stars, birds, three cloud layers, speed lines,
+particles and confetti. Text uses Lilita One
+([Artwork/Fonts](../Artwork/Fonts)), built into two sprite fonts in
+[Content/Assets/Font](../Content/Assets/Font).
 
-The 2014 sounds are in [Content/Assets/Sounds](../Content/Assets/Sounds). The
-in-game chiptune loop and fanfares are synthesized at startup by
-[Audio.cs](../Source/Shared/Services/Audio.cs). To change the tune, edit the
-`Melody` and `BassRoots` note tables (MIDI note numbers, eighth notes). The
-music speeds up and rises in pitch as the fall gets faster.
+The 2014 sounds are in [Content/Assets/Sounds](../Content/Assets/Sounds). There
+is no music during play. [Audio.cs](../Source/Shared/Services/Audio.cs) mixes
+the originals: the intro jingle on the menus, wind that gets louder with speed,
+a soft whoosh through every gap, a banana sound that rises with the combo and a
+crash with a low thump. The whoosh and thump are synthesized at startup.
 
 After changing the art, regenerate the app icons, Android splash art and README
 screenshots from the game itself:

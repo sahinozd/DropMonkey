@@ -7,22 +7,24 @@ artwork and the original Drop Monkey sounds use MIT.
 
 ## Fonts
 
-The game draws its text with a 5x7 pixel font written into the code
-(`Source/Shared/Graphics/PixelFont.cs`), inspired by the 8-bit lettering of the
-2014 original. No font files are used or redistributed.
+The game uses Lilita One by Juan Montoreano, licensed under the SIL Open Font
+License 1.1. The font file and its license are in `Artwork/Fonts`
+(`LilitaOne-Regular.ttf`, `LilitaOne-OFL.txt`). The game ships it as built
+sprite fonts.
 
 ## Audio
 
 The sounds in `Content/Assets/Sounds` come from the original 2014 Drop Monkey
-release by Sahin Ozdemir. The in-game chiptune soundtrack and fanfares are
+release by Sahin Ozdemir. The whoosh and crash thump are
 synthesized by the game itself (`Source/Shared/Services/Audio.cs`). All of it
 is licensed under MIT with the rest of the project.
 
 ## Artwork
 
 The sprites in `Content/Assets/Sprites` (monkey, banana, floor bricks, clouds,
-instructions) are the original 2014 Drop Monkey artwork by Sahin Ozdemir,
-licensed under MIT. Icons and splash art are rendered from those sprites.
+buttons, icons) are an HD redraw of the 2014 Drop Monkey characters by Sahin
+Ozdemir, painted by `Tools/RefreshArtwork.ps1` and licensed under MIT. Icons and
+splash art are rendered from those sprites.
 `Artwork/Original` holds the 2014 screenshots and store art for reference.
 
 ## MonoGame

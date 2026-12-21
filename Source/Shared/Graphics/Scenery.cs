@@ -6,34 +6,41 @@ using Microsoft.Xna.Framework.Graphics;
 namespace DropMonkey.Graphics;
 
 /// <summary>
-/// The sky behind the game: the original bright blue that slowly turns to sunset and a starry
-/// night the deeper the monkey falls, three layers of the 2014 pixel clouds, speed lines and
-/// pixel particles.
+/// Everything behind and around the playfield: the 2014 blue sky with a glowing sun that
+/// slowly turns to sunset and a starry night as the fall gets deeper, three depths of clouds,
+/// passing bird flocks, speed lines, particles and confetti.
 /// </summary>
 public sealed class Scenery
 {
     private static readonly (Color Top, Color Bottom)[] Palettes =
     [
-        (new Color(32, 112, 226), new Color(88, 166, 246)),
-        (new Color(40, 90, 200), new Color(250, 150, 110)),
-        (new Color(48, 40, 130), new Color(214, 92, 128)),
-        (new Color(10, 14, 52), new Color(36, 44, 110)),
+        (new Color(30, 110, 226), new Color(120, 190, 252)),
+        (new Color(48, 96, 206), new Color(255, 176, 120)),
+        (new Color(52, 44, 138), new Color(226, 104, 132)),
+        (new Color(10, 16, 54), new Color(38, 48, 116)),
+    ];
+
+    private static readonly Color[] Confetti =
+    [
+        new(255, 214, 40), new(240, 60, 50), new(80, 200, 255), new(140, 236, 60), new(255, 255, 255),
     ];
 
     private readonly Random _random = new(7);
     private readonly List<Cloud> _clouds = [];
-    private readonly Vector3[] _stars = new Vector3[60];
+    private readonly Vector3[] _stars = new Vector3[70];
     private readonly Vector3[] _lines = new Vector3[16];
     private readonly List<Particle> _particles = [];
+    private Vector2 _flock = new(-400, 300);
+    private float _flockSpeed = 90;
 
     /// <summary>Scatters the clouds, stars and speed lines.</summary>
     public Scenery()
     {
         for (int layer = 0; layer < 3; layer++)
         {
-            for (int i = 0; i < 10 - (layer * 3) - (layer == 2 ? 2 : 0); i++)
+            for (int i = 0; i < 7 - (layer * 2); i++)
             {
-                _clouds.Add(new Cloud(layer, Rand(-40, DropRun.Width), Rand(0, DropRun.Height), _random.Next(2) == 0));
+                _clouds.Add(new Cloud(layer, Rand(-150, DropRun.Width), Rand(0, DropRun.Height), _random.Next(2) == 0));
             }
         }
 
@@ -44,7 +51,7 @@ public sealed class Scenery
 
         for (int i = 0; i < _lines.Length; i++)
         {
-            _lines[i] = new Vector3(Rand(0, DropRun.Width), Rand(0, DropRun.Height), Rand(60, 200));
+            _lines[i] = new Vector3(Rand(0, DropRun.Width), Rand(0, DropRun.Height), Rand(80, 240));
         }
     }
 
@@ -54,19 +61,27 @@ public sealed class Scenery
     /// <summary>Strength of the speed lines, from 0 to 1.</summary>
     public float Rush { get; set; }
 
-    /// <summary>Moves clouds, lines and particles as the monkey falls.</summary>
+    /// <summary>Moves everything as the monkey falls.</summary>
     /// <param name="dt">Seconds since the last update.</param>
     /// <param name="speed">Fall speed in virtual pixels per second.</param>
     public void Update(float dt, float speed)
     {
         foreach (Cloud cloud in _clouds)
         {
-            cloud.Y -= speed * dt * (0.15f + (cloud.Layer * 0.3f));
-            if (cloud.Y < -120)
+            cloud.Y -= speed * dt * (0.12f + (cloud.Layer * 0.32f));
+            cloud.X += dt * (6 + (cloud.Layer * 4));
+            if (cloud.Y < -220 || cloud.X > DropRun.Width + 40)
             {
-                cloud.Y = DropRun.Height + Rand(20, 200);
-                cloud.X = Rand(-40, DropRun.Width);
+                cloud.Y = cloud.Y < -220 ? DropRun.Height + Rand(40, 300) : cloud.Y;
+                cloud.X = Rand(-300, DropRun.Width - 100);
             }
+        }
+
+        _flock += new Vector2(_flockSpeed * dt, -speed * dt * 0.2f);
+        if (_flock.X > DropRun.Width + 200 || _flock.Y < -200)
+        {
+            _flock = new Vector2(-260, Rand(200, DropRun.Height - 200));
+            _flockSpeed = Rand(70, 130);
         }
 
         for (int i = 0; i < _lines.Length; i++)
@@ -74,7 +89,7 @@ public sealed class Scenery
             _lines[i].Y -= speed * dt * 1.8f;
             if (_lines[i].Y < -_lines[i].Z)
             {
-                _lines[i] = new Vector3(Rand(0, DropRun.Width), DropRun.Height + Rand(0, 300), Rand(60, 200));
+                _lines[i] = new Vector3(Rand(0, DropRun.Width), DropRun.Height + Rand(0, 300), Rand(80, 240));
             }
         }
 
@@ -83,7 +98,9 @@ public sealed class Scenery
             Particle p = _particles[i];
             p.Life -= dt;
             p.Velocity += p.Gravity * dt;
+            p.Velocity *= 1 - (dt * p.Drag);
             p.Position += p.Velocity * dt;
+            p.Spin += dt * p.SpinSpeed;
             if (p.Life <= 0)
             {
                 _particles.RemoveAt(i);
@@ -91,7 +108,7 @@ public sealed class Scenery
         }
     }
 
-    /// <summary>Throws out a burst of square pixel particles.</summary>
+    /// <summary>Throws out a burst of soft round particles.</summary>
     /// <param name="at">Where the burst starts.</param>
     /// <param name="color">Particle color.</param>
     /// <param name="count">Number of particles.</param>
@@ -103,12 +120,21 @@ public sealed class Scenery
         {
             float a = Rand(0, MathF.Tau);
             float s = Rand(0.3f, 1) * force;
-            float life = Rand(0.4f, 0.9f);
-            _particles.Add(new Particle(at, new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s), new Vector2(0, gravity), color, (int)Rand(2, 5) * 3, life));
+            _particles.Add(new Particle(at, new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s), gravity, color, Rand(4, 11), Rand(0.4f, 0.9f), false));
         }
     }
 
-    /// <summary>Draws the sky, stars and the two back cloud layers.</summary>
+    /// <summary>Rains colorful confetti from the top of the screen, for a new best score.</summary>
+    public void ConfettiShower()
+    {
+        for (int i = 0; i < 90; i++)
+        {
+            var at = new Vector2(Rand(0, DropRun.Width), Rand(-200, 0));
+            _particles.Add(new Particle(at, new Vector2(Rand(-120, 120), Rand(100, 400)), 260, Confetti[i % Confetti.Length], Rand(8, 14), Rand(2.5f, 4), true));
+        }
+    }
+
+    /// <summary>Draws the sky, sun, stars, birds and the two back cloud layers.</summary>
     public void DrawBack(SpriteBatch sb, Art art, float time)
     {
         float t = Math.Clamp(Depth, 0, 1) * (Palettes.Length - 1);
@@ -118,17 +144,32 @@ public sealed class Scenery
             Color.Lerp(Palettes[i].Top, Palettes[i + 1].Top, f), Color.Lerp(Palettes[i].Bottom, Palettes[i + 1].Bottom, f));
 
         float night = Math.Clamp((Depth - 0.55f) / 0.4f, 0, 1);
+        float day = 1 - night;
+        var sun = new Vector2(DropRun.Width - 110, 120 + (Depth * 260));
+        for (int r = 0; r < 12; r++)
+        {
+            float a = (time * 0.08f) + (r * MathF.Tau / 12);
+            art.Line(sb, sun, sun + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * 900), 70, Color.White * 0.035f * day);
+        }
+
+        art.Halo(sb, sun, 260, new Color(255, 240, 200) * 0.45f * day);
+        art.Disc(sb, sun, 62, new Color(255, 246, 214) * day);
+
         if (night > 0)
         {
             foreach (Vector3 s in _stars)
             {
                 float twinkle = 0.4f + (0.6f * MathF.Abs(MathF.Sin((time * 1.5f) + s.Z)));
-                float size = s.Z > 8 ? 6 : 3;
-                art.Rect(sb, s.X, s.Y, size, size, Color.White * night * twinkle);
+                art.Disc(sb, new Vector2(s.X, s.Y), 1.5f + (s.Z / 5), Color.White * night * twinkle);
+                if (s.Z > 9.3f)
+                {
+                    art.Sparkle(sb, new Vector2(s.X, s.Y), 6 * twinkle, Color.White * night * twinkle);
+                }
             }
         }
 
         DrawClouds(sb, art, 0, night);
+        DrawBirds(sb, art, time, day);
         DrawClouds(sb, art, 1, night);
     }
 
@@ -141,25 +182,50 @@ public sealed class Scenery
         {
             foreach (Vector3 l in _lines)
             {
-                art.Rect(sb, l.X, l.Y, 3, l.Z, Color.White * 0.3f * rush);
+                art.Line(sb, new Vector2(l.X, l.Y), new Vector2(l.X, l.Y + l.Z), 3, Color.White * 0.28f * rush);
             }
         }
 
         foreach (Particle p in _particles)
         {
             float k = Math.Clamp(p.Life / p.MaxLife, 0, 1);
-            float size = p.Size * (0.5f + (0.5f * k));
-            art.Rect(sb, p.Position.X - (size / 2), p.Position.Y - (size / 2), size, size, p.Color * k);
+            if (p.Confetti)
+            {
+                var size = new Vector2(p.Size, p.Size * 0.55f * MathF.Abs(MathF.Cos(p.Spin * 2)) + 1);
+                sb.Draw(art.Pixel, p.Position, null, p.Color * Math.Min(1, k * 3), p.Spin, new Vector2(0.5f), size, SpriteEffects.None, 0);
+            }
+            else
+            {
+                art.Disc(sb, p.Position, p.Size * (0.4f + (0.6f * k)), p.Color * k);
+            }
         }
     }
 
     private void DrawClouds(SpriteBatch sb, Art art, int layer, float night)
     {
-        float scale = 1 + layer;
-        float alpha = (layer == 2 ? 0.35f : 0.65f + (layer * 0.3f)) * (1 - (night * 0.6f));
+        float scale = 0.45f + (layer * 0.3f);
+        float alpha = (layer == 2 ? 0.45f : 0.7f + (layer * 0.25f)) * (1 - (night * 0.65f));
+        Color tint = Color.Lerp(Color.White, new Color(150, 160, 220), night);
         foreach (Cloud c in _clouds.Where(c => c.Layer == layer))
         {
-            sb.Draw(c.Large ? art.CloudLarge : art.CloudSmall, new Vector2(c.X, c.Y), null, Color.White * alpha, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
+            sb.Draw(c.Large ? art.CloudLarge : art.CloudSmall, new Vector2(c.X, c.Y), null, tint * alpha, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
+        }
+    }
+
+    private void DrawBirds(SpriteBatch sb, Art art, float time, float day)
+    {
+        if (day <= 0)
+        {
+            return;
+        }
+
+        for (int b = 0; b < 4; b++)
+        {
+            var at = _flock + new Vector2(-b * 46, (b % 2 * 26) + (b * 8));
+            float flap = MathF.Sin((time * 9) + b) * 8;
+            Color c = new Color(30, 50, 90) * 0.65f * day;
+            art.Line(sb, at, at + new Vector2(-16, -8 + flap), 4, c);
+            art.Line(sb, at, at + new Vector2(16, -8 + flap), 4, c);
         }
     }
 
@@ -173,14 +239,18 @@ public sealed class Scenery
         public bool Large = large;
     }
 
-    private sealed class Particle(Vector2 position, Vector2 velocity, Vector2 gravity, Color color, float size, float life)
+    private sealed class Particle(Vector2 position, Vector2 velocity, float gravity, Color color, float size, float life, bool confetti)
     {
         public Vector2 Position = position;
         public Vector2 Velocity = velocity;
-        public Vector2 Gravity = gravity;
+        public Vector2 Gravity = new(0, gravity);
         public Color Color = color;
         public float Size = size;
         public float Life = life;
         public float MaxLife = life;
+        public bool Confetti = confetti;
+        public float Drag = confetti ? 1.2f : 0.5f;
+        public float Spin;
+        public float SpinSpeed = confetti ? (position.X % 7) - 3.5f : 0;
     }
 }

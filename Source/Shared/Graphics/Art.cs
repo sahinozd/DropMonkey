@@ -7,23 +7,24 @@ using Microsoft.Xna.Framework.Graphics;
 namespace DropMonkey.Graphics;
 
 /// <summary>
-/// The 2014 pixel art (monkey, banana, brick floors, clouds), remastered: drawn crisp at any size,
-/// with animation, pixel particles and the original's chunky framed buttons and lettering.
+/// The HD remake of the 2014 art: the sprites painted by Tools/RefreshArtwork.ps1, animated
+/// and lit at runtime, with the Lilita One font for all text.
 /// </summary>
 public sealed class Art
 {
     public static readonly Color Sky = new(40, 122, 232);
-    public static readonly Color Navy = new(8, 42, 112);
-    public static readonly Color Shadow = new(36, 36, 48);
-    public static readonly Color Title = new(10, 48, 128);
-    public static readonly Color Lime = new(126, 231, 44);
-    public static readonly Color Red = new(236, 24, 24);
+    public static readonly Color Navy = new(10, 46, 120);
+    public static readonly Color Shadow = new(16, 30, 70);
+    public static readonly Color Title = new(255, 255, 255);
+    public static readonly Color Lime = new(140, 236, 60);
+    public static readonly Color Red = new(240, 60, 50);
     public static readonly Color Yellow = new(255, 214, 40);
     public static readonly Color Gold = new(255, 168, 20);
-    public static readonly Color Paper = new(250, 252, 255);
-    public static readonly Color PaperShade = new(222, 230, 242);
 
-    /// <summary>Creates the helper textures and loads the original sprites.</summary>
+    private const int MonkeyFrame = 240;
+    private const int CircleSize = 64;
+
+    /// <summary>Creates helper textures and loads the sprites and fonts.</summary>
     /// <param name="device">Graphics device to create textures on.</param>
     /// <param name="content">Content manager that holds the sprites.</param>
     public Art(GraphicsDevice device, ContentManager content)
@@ -32,29 +33,62 @@ public sealed class Art
         Pixel.SetData([Color.White]);
         Gradient = new Texture2D(device, 1, 256);
         Gradient.SetData(Enumerable.Range(0, 256).Select(i => Color.White * (i / 255f)).ToArray());
+        float r = CircleSize / 2f;
+        var glow = new Color[CircleSize * CircleSize];
+        var circle = new Color[CircleSize * CircleSize];
+        for (int i = 0; i < glow.Length; i++)
+        {
+            float d = Vector2.Distance(new Vector2((i % CircleSize) + 0.5f, (i / CircleSize) + 0.5f), new Vector2(r));
+            glow[i] = Color.White * MathF.Pow(Math.Clamp(1 - (d / r), 0, 1), 2);
+            circle[i] = Color.White * Math.Clamp(r - d, 0, 1);
+        }
+
+        Glow = new Texture2D(device, CircleSize, CircleSize);
+        Glow.SetData(glow);
+        Circle = new Texture2D(device, CircleSize, CircleSize);
+        Circle.SetData(circle);
+
         Texture2D Load(string name) => content.Load<Texture2D>("Sprites/" + name);
         Monkey = Load("monkey");
-        MonkeyLeft = Load("monkeyLeft");
-        MonkeyRight = Load("monkeyRight");
         Banana = Load("banana");
+        BananaGold = Load("bananaGold");
         Floor = Load("floor");
         FloorEdge = Load("floorEdge");
         CloudLarge = Load("cloudLarge");
         CloudSmall = Load("cloudSmall");
-        Instructions = Load("instructions");
+        ButtonTexture = Load("button");
+        PanelTexture = Load("panel");
+        IconPlay = Load("iconPlay");
+        IconTrophy = Load("iconTrophy");
+        IconSound = Load("iconSound");
+        IconMute = Load("iconMute");
+        SparkleTexture = Load("sparkle");
+        HandTexture = Load("hand");
+        Font = content.Load<SpriteFont>("Font/Font");
+        Big = content.Load<SpriteFont>("Font/Big");
     }
 
     public Texture2D Pixel { get; }
     public Texture2D Gradient { get; }
+    public Texture2D Glow { get; }
+    public Texture2D Circle { get; }
     public Texture2D Monkey { get; }
-    public Texture2D MonkeyLeft { get; }
-    public Texture2D MonkeyRight { get; }
     public Texture2D Banana { get; }
+    public Texture2D BananaGold { get; }
     public Texture2D Floor { get; }
     public Texture2D FloorEdge { get; }
     public Texture2D CloudLarge { get; }
     public Texture2D CloudSmall { get; }
-    public Texture2D Instructions { get; }
+    public Texture2D ButtonTexture { get; }
+    public Texture2D PanelTexture { get; }
+    public Texture2D IconPlay { get; }
+    public Texture2D IconTrophy { get; }
+    public Texture2D IconSound { get; }
+    public Texture2D IconMute { get; }
+    public Texture2D SparkleTexture { get; }
+    public Texture2D HandTexture { get; }
+    public SpriteFont Font { get; }
+    public SpriteFont Big { get; }
 
     /// <summary>Draws a filled rectangle.</summary>
     public void Rect(SpriteBatch sb, float x, float y, float w, float h, Color color) =>
@@ -74,177 +108,232 @@ public sealed class Art
         sb.Draw(Gradient, area, bottom);
     }
 
-    /// <summary>Draws pixel text centered on a point, with the original's hard drop shadow.</summary>
-    public void Text(SpriteBatch sb, string text, Vector2 center, float px, Color color, bool shadow = true) =>
-        PixelFont.Draw(sb, Pixel, text, center, px, color, shadow ? Shadow * (color.A / 255f) : null);
+    /// <summary>A soft round glow.</summary>
+    public void Halo(SpriteBatch sb, Vector2 at, float radius, Color color) =>
+        sb.Draw(Glow, at, null, color, 0, new Vector2(CircleSize / 2f), radius * 2 / CircleSize, SpriteEffects.None, 0);
 
-    /// <summary>A four-pointed pixel sparkle.</summary>
-    public void Sparkle(SpriteBatch sb, Vector2 at, float size, Color color)
+    /// <summary>A filled, anti-aliased circle.</summary>
+    public void Disc(SpriteBatch sb, Vector2 at, float radius, Color color) =>
+        sb.Draw(Circle, at, null, color, 0, new Vector2(CircleSize / 2f), radius * 2 / CircleSize, SpriteEffects.None, 0);
+
+    /// <summary>A four-pointed sparkle with a soft glow.</summary>
+    public void Sparkle(SpriteBatch sb, Vector2 at, float size, Color color, float rotation = 0) =>
+        sb.Draw(SparkleTexture, at, null, color, rotation, new Vector2(32), size / 16, SpriteEffects.None, 0);
+
+    /// <summary>Measures text drawn with <see cref="Text"/> at the given size.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="px">Size: capital letters are about 7 times this tall.</param>
+    /// <returns>Width and height in screen pixels.</returns>
+    public Vector2 Measure(string text, float px)
     {
-        float u = Math.Max(2, size / 3);
-        Rect(sb, at.X - (u / 2), at.Y - size, u, size * 2, color);
-        Rect(sb, at.X - size, at.Y - (u / 2), size * 2, u, color);
+        (SpriteFont font, float scale) = Pick(px);
+        return font.MeasureString(text) * scale;
     }
 
-    /// <summary>A notched pixel frame like the 2014 buttons: navy border, two-tone fill.</summary>
-    public void Frame(SpriteBatch sb, Rectangle r, Color top, Color bottom, int u = 6)
+    /// <summary>Draws text centered on a point, with a navy outline and drop shadow.</summary>
+    /// <param name="sb">Sprite batch to draw into.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="center">Center of the text block.</param>
+    /// <param name="px">Size: capital letters are about 7 times this tall.</param>
+    /// <param name="color">Fill color.</param>
+    /// <param name="outline">False draws plain text, for use on light panels.</param>
+    public void Text(SpriteBatch sb, string text, Vector2 center, float px, Color color, bool outline = true)
     {
-        Notched(sb, r, Navy, u);
-        var inner = new Rectangle(r.X + u, r.Y + u, r.Width - (2 * u), r.Height - (2 * u));
-        Notched(sb, inner, bottom, u);
-        Notched(sb, new Rectangle(inner.X, inner.Y, inner.Width, inner.Height / 2), top, u, roundBottom: false);
-        Rect(sb, inner.X + u, inner.Y + (u / 2), inner.Width - (2 * u), u / 2, Color.White * 0.9f);
-    }
-
-    /// <summary>The 2014 score panel: notched navy frame with a steel-to-white gradient.</summary>
-    public void Panel(SpriteBatch sb, Rectangle r, int u = 6)
-    {
-        Notched(sb, new Rectangle(r.X + u, r.Y + (2 * u), r.Width, r.Height), Color.Black * 0.25f, u);
-        Notched(sb, r, Navy, u);
-        var inner = new Rectangle(r.X + u, r.Y + u, r.Width - (2 * u), r.Height - (2 * u));
-        Notched(sb, inner, Paper, u);
-        sb.Draw(Gradient, new Rectangle(inner.X + u, inner.Y, inner.Width - (2 * u), inner.Height), null, new Color(110, 140, 190) * 0.9f, 0, Vector2.Zero, SpriteEffects.FlipVertically, 0);
-    }
-
-    /// <summary>A pressable pixel button with a text label or a drawn icon.</summary>
-    public void Button(SpriteBatch sb, Rectangle r, string label, bool pressed, Action<Vector2>? icon = null, float px = 7)
-    {
-        Notched(sb, new Rectangle(r.X, r.Y + 10, r.Width, r.Height), Color.Black * 0.3f, 6);
-        if (pressed)
+        if (text.Contains('\n'))
         {
-            r.Offset(0, 6);
+            string[] lines = text.Split('\n');
+            float step = px * 9.5f;
+            for (int l = 0; l < lines.Length; l++)
+            {
+                Text(sb, lines[l], center + new Vector2(0, (l - ((lines.Length - 1) / 2f)) * step), px, color, outline);
+            }
+
+            return;
         }
 
-        Frame(sb, r, Paper, PaperShade);
+        (SpriteFont font, float scale) = Pick(px);
+        Vector2 origin = font.MeasureString(text) / 2;
+        float alpha = color.A / 255f;
+        if (outline)
+        {
+            float o = Math.Max(2, px * 0.45f);
+            sb.DrawString(font, text, center + new Vector2(0, o * 1.6f), Shadow * 0.5f * alpha, 0, origin, scale, SpriteEffects.None, 0);
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i * MathF.Tau / 12;
+                sb.DrawString(font, text, center + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * o), Shadow * alpha, 0, origin, scale, SpriteEffects.None, 0);
+            }
+        }
+
+        sb.DrawString(font, text, center, color, 0, origin, scale, SpriteEffects.None, 0);
+    }
+
+    /// <summary>Draws a word with each letter bouncing in a wave, for titles.</summary>
+    public void WaveText(SpriteBatch sb, string text, Vector2 center, float px, Color color, float time)
+    {
+        float x = center.X - (Measure(text, px).X / 2);
+        for (int i = 0; i < text.Length; i++)
+        {
+            string letter = text[i].ToString();
+            float w = Measure(letter, px).X;
+            float lift = MathF.Max(0, MathF.Sin((time * 3) - (i * 0.45f))) * px * 2.2f;
+            Text(sb, letter, new Vector2(x + (w / 2), center.Y - lift), px, color);
+            x += w;
+        }
+    }
+
+    /// <summary>A rounded panel frame, as a nine-slice of the painted panel.</summary>
+    public void Panel(SpriteBatch sb, Rectangle r, int u = 6)
+    {
+        NineSlice(sb, PanelTexture, new Rectangle(r.X + 4, r.Y + 12, r.Width, r.Height), Color.Black * 0.25f);
+        NineSlice(sb, PanelTexture, r, Color.White);
+    }
+
+    /// <summary>A text box or plain frame.</summary>
+    public void Frame(SpriteBatch sb, Rectangle r, Color top, Color bottom, int u = 6) => NineSlice(sb, PanelTexture, r, Color.White);
+
+    /// <summary>A glossy button with a label or an icon; pressed buttons sink.</summary>
+    public void Button(SpriteBatch sb, Rectangle r, string label, bool pressed, Action<Vector2>? icon = null, float px = 7, Color? tint = null)
+    {
+        NineSlice(sb, ButtonTexture, new Rectangle(r.X, r.Y + 10, r.Width, r.Height), Color.Black * 0.3f);
+        if (pressed)
+        {
+            r.Offset(0, 7);
+        }
+
+        NineSlice(sb, ButtonTexture, r, tint ?? Color.White);
         if (icon != null)
         {
             icon(r.Center.ToVector2());
         }
         else
         {
-            Text(sb, label, r.Center.ToVector2() + new Vector2(0, 2), px, Navy, false);
+            Text(sb, label, r.Center.ToVector2() + new Vector2(0, 2), px * Math.Min(1, r.Height / 120f), Navy, false);
         }
     }
 
-    /// <summary>The play triangle from the 2014 menu.</summary>
-    public void PlayIcon(SpriteBatch sb, Vector2 c)
-    {
-        for (int i = 0; i < 12; i++)
-        {
-            float h = 72 - (i * 6);
-            Rect(sb, c.X - 22 + (i * 5), c.Y - (h / 2), 5, h, Navy);
-        }
-    }
+    public void PlayIcon(SpriteBatch sb, Vector2 c) => Icon(sb, IconPlay, c + new Vector2(8, 0), 96);
 
-    /// <summary>The 1-2-3 podium from the 2014 menu.</summary>
-    public void PodiumIcon(SpriteBatch sb, Vector2 c)
-    {
-        Rect(sb, c.X - 25, c.Y - 40, 50, 76, Navy);
-        Rect(sb, c.X - 75, c.Y - 5, 52, 41, Navy);
-        Rect(sb, c.X + 23, c.Y + 5, 52, 31, Navy);
-        PixelFont.Draw(sb, Pixel, "1", c + new Vector2(0, -24), 3, Color.White);
-        PixelFont.Draw(sb, Pixel, "2", c + new Vector2(-49, 14), 3, Color.White);
-        PixelFont.Draw(sb, Pixel, "3", c + new Vector2(49, 20), 3, Color.White);
-    }
+    public void PodiumIcon(SpriteBatch sb, Vector2 c) => Icon(sb, IconTrophy, c, 100);
 
-    /// <summary>The speaker from the 2014 menu, with sound waves or a cross.</summary>
-    public void SpeakerIcon(SpriteBatch sb, Vector2 c, bool on, float time)
-    {
-        Rect(sb, c.X - 50, c.Y - 18, 26, 36, Navy);
-        for (int i = 0; i < 6; i++)
-        {
-            Rect(sb, c.X - 24 + (i * 5), c.Y - 18 - (i * 6), 5, 36 + (i * 12), Navy);
-        }
+    public void SpeakerIcon(SpriteBatch sb, Vector2 c, bool on, float time) =>
+        Icon(sb, on ? IconSound : IconMute, c, 96 * (on ? 1 + (MathF.Sin(time * 5) * 0.04f) : 1));
 
-        if (!on)
-        {
-            Line(sb, c + new Vector2(18, -22), c + new Vector2(58, 22), 9, Red);
-            Line(sb, c + new Vector2(18, 22), c + new Vector2(58, -22), 9, Red);
-            return;
-        }
-
-        for (int w = 0; w < 3; w++)
-        {
-            float pulse = 0.55f + (0.45f * MathF.Sin((time * 6) - w));
-            float x = c.X + 16 + (w * 15);
-            float h = 18 + (w * 18);
-            Rect(sb, x, c.Y - h, 6, h * 2, Navy * pulse);
-        }
-    }
-
-    /// <summary>Draws the monkey sprite, leaning with its movement, squashing as it wobbles.</summary>
+    /// <summary>Draws the animated monkey: flapping arms, blinking, leaning into turns, dizzy after a crash.</summary>
     /// <param name="sb">Sprite batch to draw into.</param>
     /// <param name="pos">Center of the monkey.</param>
-    /// <param name="velocity">Sideways speed, picks the leaning sprite.</param>
+    /// <param name="velocity">Sideways speed; picks the leaning frames.</param>
     /// <param name="time">Animation time in seconds.</param>
-    /// <param name="scale">Size relative to the 2014 sprite.</param>
-    /// <param name="spin">Rotation, used when it tumbles after a crash.</param>
-    public void MonkeySprite(SpriteBatch sb, Vector2 pos, float velocity, float time, float scale = 1.2f, float spin = 0)
+    /// <param name="scale">1.2 is gameplay size.</param>
+    /// <param name="spin">Rotation, used when it tumbles.</param>
+    /// <param name="dazed">Shows the dizzy face.</param>
+    public void MonkeySprite(SpriteBatch sb, Vector2 pos, float velocity, float time, float scale = 1.2f, float spin = 0, bool dazed = false)
     {
-        Texture2D t = velocity < -80 ? MonkeyLeft : velocity > 80 ? MonkeyRight : Monkey;
-        float wobble = MathF.Sin(time * 14) * 0.05f;
-        var s = new Vector2(scale * (1 + wobble), scale * (1 - wobble));
-        sb.Draw(t, pos, null, Color.White, spin, new Vector2(t.Width, t.Height) / 2, s, SpriteEffects.None, 0);
+        int frame = dazed ? 6
+            : velocity < -140 ? 4
+            : velocity > 140 ? 5
+            : time % 3.1f < 0.13f ? 7
+            : (int)(time * 11) % 4;
+        float wobble = MathF.Sin(time * 9) * 0.035f;
+        var size = new Vector2(1 + wobble, 1 - wobble) * scale * 0.56f;
+        sb.Draw(Monkey, pos, new Rectangle(frame * MonkeyFrame, 0, MonkeyFrame, MonkeyFrame), Color.White, spin,
+            new Vector2(MonkeyFrame / 2f), size, SpriteEffects.None, 0);
+        if (dazed)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float a = (time * 5) + (i * MathF.Tau / 3);
+                Sparkle(sb, pos + new Vector2(MathF.Cos(a) * 60 * scale, 50 * scale + (MathF.Sin(a) * 16 * scale)), 10, Yellow, a);
+            }
+        }
     }
 
-    /// <summary>Draws a bobbing banana; golden ones are tinted and sparkle.</summary>
+    /// <summary>Draws a bobbing, glowing banana; golden ones twinkle.</summary>
     public void BananaSprite(SpriteBatch sb, Vector2 pos, float time, bool golden, float scale = 1.15f)
     {
-        float bob = MathF.Sin((time * 4) + pos.X) * 5;
-        float pulse = 1 + (MathF.Sin((time * 6) + pos.X) * 0.06f);
+        float bob = MathF.Sin((time * 4) + pos.X) * 6;
         Vector2 at = pos + new Vector2(0, bob);
-        sb.Draw(Banana, at, null, golden ? new Color(255, 190, 60) : Color.White, MathF.Sin((time * 3) + pos.X) * 0.15f,
-            new Vector2(Banana.Width, Banana.Height) / 2, scale * pulse, SpriteEffects.None, 0);
+        Halo(sb, at, 64 * scale, (golden ? Gold : Yellow) * (golden ? 0.6f : 0.35f));
+        Texture2D t = golden ? BananaGold : Banana;
+        float pulse = 1 + (MathF.Sin((time * 6) + pos.X) * 0.06f);
+        sb.Draw(t, at, null, Color.White, MathF.Sin((time * 3) + pos.X) * 0.2f, new Vector2(t.Width, t.Height) / 2, 0.58f * scale * pulse, SpriteEffects.None, 0);
         if (golden)
         {
             for (int i = 0; i < 3; i++)
             {
-                float a = (time * 3) + (i * MathF.Tau / 3);
-                float twinkle = 0.5f + (0.5f * MathF.Sin((time * 9) + i));
-                Sparkle(sb, at + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * 46), 7 * twinkle + 3, Color.White * twinkle);
+                float a = (time * 2.5f) + (i * MathF.Tau / 3);
+                float twinkle = 0.4f + (0.6f * MathF.Abs(MathF.Sin((time * 5) + i)));
+                Sparkle(sb, at + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * 50 * scale), 9 * twinkle, Color.White * twinkle, a);
             }
         }
     }
 
-    /// <summary>Draws a floor of the 2014 brick tiles, with the gap edges marked.</summary>
+    /// <summary>Draws a floor of HD bricks with glowing gap edges; sliding floors get arrows.</summary>
     public void FloorSprite(SpriteBatch sb, Floor floor, float time)
     {
-        Color tint = floor.Moves ? new Color(255, 196, 170) : Color.White;
+        Color tint = floor.Moves ? new Color(255, 205, 190) : Color.White;
         Bricks(sb, floor.GapLeft, floor.Y, -1, tint);
         Bricks(sb, floor.GapRight, floor.Y, 1, tint);
-        float blink = 0.5f + (0.5f * MathF.Sin(time * 8));
-        Sparkle(sb, new Vector2(floor.GapLeft, floor.Y - 4), 6, Color.White * blink);
-        Sparkle(sb, new Vector2(floor.GapRight, floor.Y - 4), 6, Color.White * blink);
+        float pulse = 0.5f + (0.5f * MathF.Sin(time * 6));
+        Halo(sb, new Vector2(floor.GapLeft, floor.Y + 30), 34, Color.White * (0.25f + (0.25f * pulse)));
+        Halo(sb, new Vector2(floor.GapRight, floor.Y + 30), 34, Color.White * (0.25f + (0.25f * pulse)));
         if (floor.Moves)
         {
             float dir = MathF.Cos(floor.DriftPhase) >= 0 ? 1 : -1;
-            for (int i = 0; i < 3; i++)
-            {
-                float x = floor.GapCenter + (dir * (i * 16 - 16));
-                Rect(sb, x - 3, floor.Y + 26 + (i % 2 * 2), 6, 14, Color.White * 0.8f);
-            }
+            Vector2 c = new(floor.GapCenter, floor.Y + 34);
+            Line(sb, c - new Vector2(dir * 22, 0), c + new Vector2(dir * 22, 0), 6, Color.White * 0.85f);
+            Line(sb, c + new Vector2(dir * 24, 0), c + new Vector2(dir * 8, -12), 6, Color.White * 0.85f);
+            Line(sb, c + new Vector2(dir * 24, 0), c + new Vector2(dir * 8, 12), 6, Color.White * 0.85f);
         }
     }
 
     private void Bricks(SpriteBatch sb, float edge, float y, int direction, Color tint)
     {
-        Rect(sb, direction < 0 ? 0 : edge, y + 67, direction < 0 ? edge : DropRun.Width - edge, 8, Color.Black * 0.18f);
-        float x = edge;
-        while (direction < 0 ? x > 0 : x < DropRun.Width)
+        const float s = DropRun.FloorThickness / 96f;
+        float tile = Floor.Width * s;
+        float cap = FloorEdge.Width * s;
+        Rect(sb, direction < 0 ? 0 : edge, y + DropRun.FloorThickness - 2, direction < 0 ? edge : DropRun.Width - edge, 10, Color.Black * 0.16f);
+        float x = edge - (direction * cap * 0.5f);
+        while (direction < 0 ? x > -tile : x < DropRun.Width + tile)
         {
-            float left = direction < 0 ? x - Floor.Width : x;
-            sb.Draw(Floor, new Vector2(left, y), tint);
-            x += direction * Floor.Width;
+            sb.Draw(Floor, new Vector2(direction < 0 ? x - tile : x, y), null, tint, 0, Vector2.Zero, s, SpriteEffects.None, 0);
+            x += direction * tile;
         }
 
-        sb.Draw(FloorEdge, new Vector2(direction < 0 ? edge - FloorEdge.Width : edge, y), null, tint, 0, Vector2.Zero, 1,
+        sb.Draw(FloorEdge, new Vector2(direction < 0 ? edge - cap : edge, y), null, tint, 0, Vector2.Zero, s,
             direction < 0 ? SpriteEffects.None : SpriteEffects.FlipHorizontally, 0);
     }
 
-    private void Notched(SpriteBatch sb, Rectangle r, Color color, int u, bool roundBottom = true)
+    /// <summary>The pointing hand for the "drag to steer" hint.</summary>
+    public void Hand(SpriteBatch sb, Vector2 at, float alpha = 1) =>
+        sb.Draw(HandTexture, at, null, Color.White * alpha, 0, new Vector2(56, 12), 0.8f, SpriteEffects.None, 0);
+
+    // Picks the sharpest font for a size and the scale that makes capitals about 7*px tall.
+    private (SpriteFont Font, float Scale) Pick(float px)
     {
-        Rect(sb, r.X + u, r.Y, r.Width - (2 * u), r.Height, color);
-        Rect(sb, r.X, r.Y + u, u, r.Height - (roundBottom ? 2 * u : u), color);
-        Rect(sb, r.Right - u, r.Y + u, u, r.Height - (roundBottom ? 2 * u : u), color);
+        SpriteFont font = px >= 7 ? Big : Font;
+        return (font, 7 * px / (font.MeasureString("H").Y * 0.62f));
+    }
+
+    private void Icon(SpriteBatch sb, Texture2D icon, Vector2 c, float size) =>
+        sb.Draw(icon, c, null, Color.White, 0, new Vector2(icon.Width, icon.Height) / 2, size / icon.Width, SpriteEffects.None, 0);
+
+    private void NineSlice(SpriteBatch sb, Texture2D t, Rectangle r, Color color)
+    {
+        const int s = 32;
+        int k = Math.Min(s, Math.Min(r.Width, r.Height) / 2);
+        int[] sx = [0, s, t.Width - s];
+        int[] sw = [s, t.Width - (2 * s), s];
+        int[] dx = [r.X, r.X + k, r.Right - k];
+        int[] dw = [k, r.Width - (2 * k), k];
+        int[] dy = [r.Y, r.Y + k, r.Bottom - k];
+        int[] dh = [k, r.Height - (2 * k), k];
+        for (int i = 0; i < 3; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                sb.Draw(t, new Rectangle(dx[i], dy[j], dw[i], dh[j]), new Rectangle(sx[i], sx[j], sw[i], sw[j]), color);
+            }
+        }
     }
 }
