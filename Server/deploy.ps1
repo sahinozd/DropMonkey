@@ -10,8 +10,8 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     npm ci --no-audit --no-fund
-    npx wrangler whoami | Out-Null
-    if ($LASTEXITCODE -ne 0) { npx wrangler login }
+    $who = npx wrangler whoami 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0 -or $who -match 'not authenticated') { npx wrangler login }
 
     # First run: create the database and write its id into wrangler.toml (the id is not a secret).
     $placeholder = '00000000-0000-0000-0000-000000000000'
