@@ -1,0 +1,29 @@
+[
+  {
+    "Name": "DesktopGL",
+    "Projects": [
+      {
+        "Path": "Platforms\\DesktopGL\\DropMonkey.DesktopGL.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Content\\Content.csproj",
+        "Action": "None"
+      }
+    ]
+  }
+  ,
+  {
+    "Name": "Android",
+    "Projects": [
+      {
+        "Path": "Platforms\\Android\\DropMonkey.Android.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "Content\\Content.csproj",
+        "Action": "None"
+      }
+    ]
+  }
+]

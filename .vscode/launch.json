@@ -1,0 +1,18 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "DropMonkey (DesktopGL)",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/Platforms/DesktopGL/DropMonkey.DesktopGL.csproj",
+            "preLaunchTask": "Build: DesktopGL"
+        },
+        {
+            "name": "DropMonkey (Android)",
+            "type": "maui",
+            "request": "launch",
+            "preLaunchTask": "Build: Android"
+        }
+    ]
+}

@@ -1,0 +1,129 @@
+# Drop Monkey
+
+[![Ko-fi](https://img.shields.io/badge/Support%20me%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/sahinozd)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)](https://dotnet.microsoft.com/)
+
+<img src="Artwork/AppIconMaster.png" alt="Drop Monkey icon" width="128">
+
+**Fall fast. Thread the gaps. Grab every banana.**
+
+Drop Monkey is an endless falling game built with [MonoGame](https://monogame.net/).
+It started life in 2014 on Windows Phone and Android. This is the modernized
+version, with new art, smoother controls and a working world scoreboard.
+
+<p>
+  <img src="docs/images/menu.png" alt="Main menu" width="240">
+  <img src="docs/images/play.png" alt="Falling through the gaps" width="240">
+  <img src="docs/images/gameover.png" alt="Game over with world rank" width="240">
+</p>
+
+## Play
+
+- Steer the diving monkey through the gap in every rising floor. Each floor is one point.
+- Grab bananas between floors. Each banana in a row adds to your **combo** (up to +5 a banana),
+  but missing one resets it. Golden bananas are worth three.
+- The fall speeds up, gaps narrow and some floors start to **slide sideways**.
+- The sky turns from day to sunset to a starry night the deeper you fall.
+- Your best score is kept on the device. The **world top 100** is shared online.
+
+## Controls
+
+| Action | Windows | Touch |
+| --- | --- | --- |
+| Steer | Drag with the mouse, or Left/Right, A/D | Drag anywhere |
+| Start / play again | Enter or Space | Tap |
+| Pause / back | Escape | System Back |
+
+## Platforms
+
+| Platform | Status |
+| --- | --- |
+| Windows | Build, launch and rendering verified |
+| Android | Build verified; device playtest pending |
+
+## Download
+
+Ready-to-play packages are attached to each
+[GitHub release](https://github.com/sahinozd/DropMonkey/releases/latest):
+
+- **Windows**: download `DropMonkey-win-x64.zip`, extract it and run `DropMonkey.exe`.
+- **Android**: download `DropMonkey-android.apk` on the phone and install it (allow
+  installs from your browser or file manager when asked).
+
+## Build and Run
+
+### Requirements
+
+- [.NET SDK](global.json) and the .NET Android workload.
+- Android SDK API 37 and JDK 21 or newer.
+- The Segoe UI font (installed with Windows) for the content build.
+- Visual Studio 2026, VS Code or the .NET CLI.
+
+### Windows
+
+Open [DropMonkey.slnx](DropMonkey.slnx) and choose the desktop launch profile,
+or run:
+
+```powershell
+dotnet restore .\Content\Content.csproj
+dotnet run --project .\Platforms\DesktopGL\DropMonkey.DesktopGL.csproj
+```
+
+### Android
+
+Requires Android 7.0 / API 24 or newer. Set `JAVA_HOME` and `ANDROID_HOME` to
+your JDK and Android SDK locations. Use a separate test package to keep
+development installs and their saves isolated:
+
+```powershell
+dotnet build .\Platforms\Android\DropMonkey.Android.csproj -p:ApplicationId=com.sahinozdemir.dropmonkey.test -p:EmbedAssembliesIntoApk=true
+```
+
+App identity, version and the scoreboard URL are set in
+[Resources/Identity.props](Resources/Identity.props).
+
+## World Scoreboard
+
+The original scoreboard ran on Azure Mobile Services, which Microsoft retired in
+2016. The new one is a small Azure Functions API in [Server](Server) that stores
+scores in Azure Table Storage. It costs a few cents a month at hobby scale. With
+no scoreboard URL configured, the game keeps scores locally only.
+
+See the [scoreboard guide](docs/SCOREBOARD.md) to deploy it in one command.
+
+## Development
+
+```powershell
+dotnet build .\DropMonkey.slnx
+dotnet test .\Tests\DropMonkey.Tests.csproj
+```
+
+| Directory | Contents |
+| --- | --- |
+| [Source](Source) | Shared gameplay, procedural art, input, saving and scoreboard client |
+| [Platforms](Platforms) | Windows and Android hosts |
+| [Server](Server) | World scoreboard API (Azure Functions + Table Storage) |
+| [Content](Content) | Fonts, sounds and content pipeline |
+| [Artwork](Artwork) | Icon master and the original 2014 artwork |
+| [Resources](Resources) | App identity, icons and launch resources |
+| [Tests](Tests) | Gameplay and scoreboard rule tests |
+
+See the [development guide](docs/DEVELOPMENT.md) for gameplay rules, artwork
+generation and validation commands.
+
+## Contribute and Support
+
+[Report a bug or suggest a feature](https://github.com/sahinozd/DropMonkey/issues/new/choose).
+For code changes, read [CONTRIBUTING.md](CONTRIBUTING.md),
+the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
+
+Enjoying Drop Monkey? [Support development on Ko-fi](https://ko-fi.com/sahinozd),
+star the repository or share your feedback.
+
+## License
+
+Project-owned code, artwork, audio and documentation use the [MIT License](LICENSE).
+Third-party fonts and dependencies keep their own licenses.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for credits and distribution
+requirements.

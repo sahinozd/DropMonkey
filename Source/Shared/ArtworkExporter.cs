@@ -1,0 +1,153 @@
+using DropMonkey.Graphics;
+
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace DropMonkey;
+
+/// <summary>
+/// Renders the app icons, Android splash art and README screenshots from the in-game art,
+/// so branding always matches the game. Run the desktop build with --export-artwork &lt;repo&gt;.
+/// </summary>
+internal static class ArtworkExporter
+{
+    /// <summary>Writes every generated image under the repository root.</summary>
+    public static void Export(Game1 game, GraphicsDevice device, SpriteBatch sb, string root)
+    {
+        Art art = game.Art;
+        Directory.CreateDirectory(Path.Combine(root, "Artwork"));
+        Directory.CreateDirectory(Path.Combine(root, "docs", "images"));
+
+        void Icon(SpriteBatch s)
+        {
+            art.VerticalGradient(s, new Rectangle(0, 0, 512, 512), new Color(52, 148, 255), new Color(168, 226, 255));
+            art.Halo(s, new Vector2(256, 250), 260, Color.White * 0.45f);
+            art.Banana(s, new Vector2(400, 410), 0.3f, true, 1.1f);
+            art.Monkey(s, new Vector2(256, 236), 2.2f, 0.12f, 0.35f);
+        }
+
+        Save(device, sb, 512, 512, Icon, Path.Combine(root, "Artwork", "AppIconMaster.png"));
+        Save(device, sb, 256, 512, Icon, Path.Combine(root, "Resources", "Icon.png"));
+        foreach ((string folder, int size) in new[] { ("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192) })
+        {
+            string dir = Path.Combine(root, "Resources", "Android", $"drawable-{folder}");
+            Save(device, sb, size, 512, Icon, Path.Combine(dir, "icon.png"));
+            Save(device, sb, size * 6, 512, s => art.Monkey(s, new Vector2(256, 250), 1.5f, 0.1f, 0.35f), Path.Combine(dir, "splash.png"));
+            Save(device, sb, size * 25 / 6, 400, s => art.Text(s, art.Big, "DROP MONKEY", new Vector2(200, 50), new Color(255, 196, 40), 0.55f, 3), Path.Combine(dir, "splash_wordmark.png"), size * 25 / 24);
+        }
+
+        var ico = new List<byte[]>();
+        foreach (int size in new[] { 16, 32, 48, 256 })
+        {
+            using var stream = new MemoryStream();
+            using RenderTarget2D t = Render(device, sb, size, size, 512, Icon);
+            t.SaveAsPng(stream, size, size);
+            ico.Add(stream.ToArray());
+            if (size == 256)
+            {
+                WriteBmp(t, Path.Combine(root, "Resources", "Icon.bmp"));
+            }
+        }
+
+        WriteIco(ico, [16, 32, 48, 256], Path.Combine(root, "Resources", "Icon.ico"));
+
+        foreach ((string name, Screen screen, int frames) in new[] { ("menu", Screen.Menu, 0), ("play", Screen.Playing, 900), ("gameover", Screen.GameOver, 1500) })
+        {
+            game.PrepareDemo(screen, frames);
+            game.DrawScene();
+            using var file = File.Create(Path.Combine(root, "docs", "images", $"{name}.png"));
+            using RenderTarget2D small = Render(device, sb, 360, 640, 720, s => s.Draw(game.SceneTarget, Vector2.Zero, Color.White));
+            small.SaveAsPng(file, 360, 640);
+        }
+
+        device.SetRenderTarget(null);
+    }
+
+    private static void Save(GraphicsDevice device, SpriteBatch sb, int size, int space, Action<SpriteBatch> draw, string path, int? height = null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        int h = height ?? size;
+        using RenderTarget2D t = Render(device, sb, size, h, space, draw);
+        using FileStream file = File.Create(path);
+        t.SaveAsPng(file, size, h);
+    }
+
+    private static RenderTarget2D Render(GraphicsDevice device, SpriteBatch sb, int w, int h, int space, Action<SpriteBatch> draw)
+    {
+        // Draw at 4x and let the GPU filter down once, for smooth edges at small sizes.
+        var big = new RenderTarget2D(device, w * 4, h * 4);
+        device.SetRenderTarget(big);
+        device.Clear(Color.Transparent);
+        sb.Begin(samplerState: SamplerState.LinearClamp, transformMatrix: Matrix.CreateScale(w * 4f / space));
+        draw(sb);
+        sb.End();
+        var target = new RenderTarget2D(device, w, h);
+        device.SetRenderTarget(target);
+        device.Clear(Color.Transparent);
+        sb.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.LinearClamp);
+        sb.Draw(big, new Rectangle(0, 0, w, h), Color.White);
+
+        sb.End();
+        big.Dispose();
+        return target;
+    }
+
+    private static void WriteIco(List<byte[]> images, int[] sizes, string path)
+    {
+        using var w = new BinaryWriter(File.Create(path));
+        w.Write((short)0);
+        w.Write((short)1);
+        w.Write((short)images.Count);
+        int offset = 6 + (16 * images.Count);
+        for (int i = 0; i < images.Count; i++)
+        {
+            w.Write((byte)(sizes[i] % 256));
+            w.Write((byte)(sizes[i] % 256));
+            w.Write((byte)0);
+            w.Write((byte)0);
+            w.Write((short)1);
+            w.Write((short)32);
+            w.Write(images[i].Length);
+            w.Write(offset);
+            offset += images[i].Length;
+        }
+
+        images.ForEach(w.Write);
+    }
+
+    private static void WriteBmp(Texture2D t, string path)
+    {
+        var data = new Color[t.Width * t.Height];
+        t.GetData(data);
+        int row = t.Width * 3, pad = (4 - (row % 4)) % 4, size = (row + pad) * t.Height;
+        using var w = new BinaryWriter(File.Create(path));
+        w.Write((byte)'B');
+        w.Write((byte)'M');
+        w.Write(54 + size);
+        w.Write(0);
+        w.Write(54);
+        w.Write(40);
+        w.Write(t.Width);
+        w.Write(t.Height);
+        w.Write((short)1);
+        w.Write((short)24);
+        w.Write(0);
+        w.Write(size);
+        w.Write(2835);
+        w.Write(2835);
+        w.Write(0);
+        w.Write(0);
+        for (int y = t.Height - 1; y >= 0; y--)
+        {
+            for (int x = 0; x < t.Width; x++)
+            {
+                Color c = data[(y * t.Width) + x];
+                w.Write(c.B);
+                w.Write(c.G);
+                w.Write(c.R);
+            }
+
+            w.Write(new byte[pad]);
+        }
+    }
+}

@@ -1,0 +1,33 @@
+<Project>
+
+  <!--
+    Drop Monkey's identity. This is the only build file you need to edit.
+
+    Every platform project imports this, so a value set here applies everywhere.
+    The Android app name shown under the launcher icon comes from Resources/Android/Values/strings.xml.
+  -->
+
+  <PropertyGroup>
+
+    <!-- The name of the built executable and assembly. -->
+    <AssemblyName>DropMonkey</AssemblyName>
+    <AssemblyTitle>Drop Monkey</AssemblyTitle>
+
+    <!-- The display name players see. -->
+    <ApplicationTitle>Drop Monkey</ApplicationTitle>
+
+    <!-- Same package name as the original Play Store release, so it installs as an update. -->
+    <ApplicationId>com.SahinOzdemir.DropMonkey</ApplicationId>
+
+    <!-- Build number, incremented every store submission. Android versionCode. -->
+    <ApplicationVersion>11</ApplicationVersion>
+
+    <!-- Public version string players see. Android versionName. -->
+    <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
+
+    <!-- Global scoreboard API base URL (see docs/SCOREBOARD.md). Empty = local scores only. -->
+    <ScoreboardUrl></ScoreboardUrl>
+
+  </PropertyGroup>
+
+</Project>

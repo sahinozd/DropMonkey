@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Splash" parent="MainTheme">
+    <item name="android:windowBackground">@drawable/splash_background</item>
+    <item name="android:windowSplashScreenBackground">@color/launch_background</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash</item>
+    <item name="android:windowSplashScreenIconBackgroundColor">@color/launch_background</item>
+    <item name="android:windowSplashScreenBrandingImage">@drawable/splash_wordmark</item>
+  </style>
+</resources>

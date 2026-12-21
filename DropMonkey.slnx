@@ -1,0 +1,21 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+  </Configurations>
+  <Folder Name="/Platforms/">
+    <Project Path="Platforms/Android/DropMonkey.Android.csproj">
+      <Deploy />
+    </Project>
+    <Project Path="Platforms/DesktopGL/DropMonkey.DesktopGL.csproj" />
+  </Folder>
+  <Folder Name="/Source/">
+    <Project Path="Source/DropMonkey.Shared.csproj" />
+  </Folder>
+  <Folder Name="/Server/">
+    <Project Path="Server/DropMonkey.Scoreboard.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/DropMonkey.Tests.csproj" />
+  </Folder>
+  <Project Path="Content/Content.csproj" />
+</Solution>
