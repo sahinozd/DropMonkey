@@ -290,124 +290,117 @@ public static class DropMonkeyArtwork
             using (var star = new SolidBrush(Color.White)) g.FillPolygon(star, Star(64, 86, 10, 3.5f));
     }
 
-    // Floor tiles, one style per zone: 0 the 2014 bricks under a mossy stone ledge, 1 jungle
-    // planks under grass and vines, 2 ice blocks under snow, 3 night temple stone with a gold
-    // ledge and glowing gems. A tile is a seamless 160x96 strip; the edge is the 96x96 end cap.
+    // Floors are rounded slabs, one style per zone: a calm body with a few big soft details,
+    // under a wavy top layer (grass, jungle grass, snow, gold) that drips over the edge.
+    // A tile is a seamless 160x96 strip; the edge is the 96x96 rounded end. The end overlaps
+    // the last tile from tile x 112, so its wave continues that phase.
     static void Floor(Graphics g, int w, bool edge, int zone)
     {
-        Color[] mortars = { Color.FromArgb(108, 56, 30), Color.FromArgb(70, 40, 22), Color.FromArgb(90, 140, 196), Color.FromArgb(28, 24, 60) };
-        Color[] lights = { Color.FromArgb(232, 142, 76), Color.FromArgb(196, 132, 74), Color.FromArgb(214, 244, 255), Color.FromArgb(104, 96, 168) };
-        Color[] darks = { Color.FromArgb(176, 88, 42), Color.FromArgb(132, 80, 40), Color.FromArgb(120, 190, 240), Color.FromArgb(54, 46, 110) };
+        Color[] bodyTop = { Color.FromArgb(240, 176, 116), Color.FromArgb(180, 116, 66), Color.FromArgb(196, 236, 255), Color.FromArgb(104, 96, 178) };
+        Color[] bodyBottom = { Color.FromArgb(190, 104, 60), Color.FromArgb(112, 66, 36), Color.FromArgb(104, 166, 232), Color.FromArgb(48, 40, 104) };
+        Color[] layerTop = { Color.FromArgb(160, 234, 86), Color.FromArgb(120, 210, 76), Color.White, Color.FromArgb(255, 232, 120) };
+        Color[] layerBottom = { Color.FromArgb(74, 172, 52), Color.FromArgb(36, 124, 44), Color.FromArgb(196, 224, 250), Color.FromArgb(206, 134, 26) };
+        float offset = edge ? 112 : 0;
 
-        GraphicsPath shape = edge ? Rounded(-40, 2, w + 36, 92, 20) : new GraphicsPath();
-        if (!edge) shape.AddRectangle(new RectangleF(-1, 2, w + 2, 92));
-        using (var mortar = new SolidBrush(mortars[zone])) g.FillPath(mortar, shape);
-        GraphicsState s = g.Save();
-        g.SetClip(shape, CombineMode.Intersect);
-
-        var random = new Random(edge ? 5 : 3);
-        bool planks = zone == 1;
-        for (int row = 0; row < 2; row++)
+        using (var body = edge ? Rounded(-44, 6, w + 38, 86, 30) : Rounded(-30, 6, w + 60, 86, 4))
+        using (var outer = edge ? Rounded(-46, 4, w + 42, 90, 32) : Rounded(-30, 4, w + 60, 90, 4))
         {
-            for (int col = -1; col < 3; col++)
+            using (var pen = new Pen(Outline, 9) { LineJoin = LineJoin.Round }) g.DrawPath(pen, body);
+            using (var brush = new LinearGradientBrush(new RectangleF(0, 5, w, 88), bodyTop[zone], bodyBottom[zone], 90f)) g.FillPath(brush, body);
+
+            GraphicsState s = g.Save();
+            g.SetClip(body, CombineMode.Intersect);
+            Details(g, w, edge, zone);
+            using (var under = new LinearGradientBrush(new RectangleF(0, 70, w, 24), Color.FromArgb(0, 0, 0, 30), Color.FromArgb(90, 0, 0, 30), 90f))
+                g.FillRectangle(under, -50, 70, w + 100, 24);
+
+            // The top layer with its wavy, dripping lower edge.
+            using (var layer = new GraphicsPath())
             {
-                float bw = planks ? 156 : 74;
-                float step = planks ? 160 : 80;
-                float x = col * step + (row == 1 ? step / 2 : 0) + 2;
-                float y = 30 + row * 32;
-                if (x > w) continue;
-                using (var brick = Rounded(x, y, bw, 28, zone == 2 ? 4 : 6))
+                int n = (w + 60) / 2 + 1;
+                var wave = new PointF[n];
+                for (int i = 0; i < n; i++) { float x = -50 + i * 2; wave[i] = new PointF(x, Wave(x + offset, edge ? x : -999)); }
+                var points = new PointF[n + 2];
+                Array.Copy(wave, points, n);
+                points[n] = new PointF(wave[n - 1].X, -10);
+                points[n + 1] = new PointF(-50, -10);
+                layer.AddPolygon(points);
+                g.SetClip(outer, CombineMode.Replace);
+                using (var shadow = Moved(layer, 0, 5)) Fill(g, shadow, Color.FromArgb(70, 0, 0, 30));
+                using (var brush = new LinearGradientBrush(new RectangleF(0, 4, w, 36), layerTop[zone], layerBottom[zone], 90f)) g.FillPath(brush, layer);
+                using (var pen = new Pen(Outline, 4) { LineJoin = LineJoin.Round })
+                    g.DrawLines(pen, wave);
+                using (var shine = new Pen(Color.FromArgb(zone == 2 ? 255 : 150, 255, 255, 255), 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawLine(shine, -50, 12, edge ? w - 26 : w + 10, 12);
+                if (zone == 1 || zone == 0)
+                    using (var blade = new Pen(Color.FromArgb(120, 255, 255, 200), 2.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        for (float x = 10 - offset % 20; x < w - (edge ? 30 : 0); x += 20) g.DrawLine(blade, x, 20, x + 3, 15);
+            }
+
+            g.Restore(s);
+            using (var pen = new Pen(Outline, 4.5f) { LineJoin = LineJoin.Round }) g.DrawPath(pen, body);
+        }
+    }
+
+    // The lower edge of the top layer: a gentle wave (three per tile) with two drips per tile
+    // and one on the rounded end.
+    static float Wave(float x, float capX)
+    {
+        double y = 30 + 3 * Math.Sin(x * Math.PI * 2 / (160.0 / 3));
+        double t = ((x % 160) + 160) % 160;
+        foreach (double drip in new[] { 34.0, 94.0 })
+            y += 11 * Math.Exp(-Math.Pow((t - drip) / 7, 2));
+        if (capX > -999) y += 13 * Math.Exp(-Math.Pow((capX - 30) / 7, 2));
+        return (float)y;
+    }
+
+    static void Details(Graphics g, int w, bool edge, int zone)
+    {
+        var random = new Random(edge ? 11 : 7);
+        if (zone == 0)
+        {
+            // A few big, softly bevelled sandstone blocks.
+            foreach (float[] b in edge ? new[] { new[] { -40f, 40, 70 }, new[] { 34f, 40, 34 } } : new[] { new[] { 4f, 40, 72 }, new[] { 82f, 40, 74 } })
+                using (var block = Rounded(b[0], b[1], b[2], 40, 12))
                 {
-                    int tone = random.Next(-14, 14);
-                    Color l = Color.FromArgb(Clamp(lights[zone].R + tone), Clamp(lights[zone].G + tone), Clamp(lights[zone].B + tone));
-                    Color d = Color.FromArgb(Clamp(darks[zone].R + tone), Clamp(darks[zone].G + tone), Clamp(darks[zone].B + tone));
-                    Blob(g, brick, l, d, 0);
-                    if (planks)
-                    {
-                        using (var grain = new Pen(Color.FromArgb(70, 90, 50, 20), 2))
-                            for (int k = 0; k < 3; k++)
-                            {
-                                float gy = y + 7 + k * 7;
-                                g.DrawBezier(grain, x + 6, gy, x + 50, gy - 3, x + 100, gy + 3, x + bw - 6, gy);
-                            }
-                        using (var nail = new SolidBrush(Color.FromArgb(160, 60, 40, 30))) { g.FillEllipse(nail, x + 6, y + 11, 5, 5); g.FillEllipse(nail, x + bw - 11, y + 11, 5, 5); }
-                    }
-                    else if (zone == 2)
-                    {
-                        using (var facet = new SolidBrush(Color.FromArgb(110, 255, 255, 255)))
-                            g.FillPolygon(facet, new[] { new PointF(x + 4, y + 4), new PointF(x + 30, y + 4), new PointF(x + 12, y + 24), new PointF(x + 4, y + 24) });
-                    }
-                    else if (zone == 3 && col % 2 == 0)
-                    {
-                        using (var glow = Ellipse(x + 37, y + 14, 12, 12))
-                        using (var brush = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(200, 120, 255, 240), SurroundColors = new[] { Color.FromArgb(0, 120, 255, 240) } })
-                            g.FillPath(brush, glow);
-                        using (var gem = new GraphicsPath())
-                        {
-                            gem.AddPolygon(new[] { new PointF(x + 37, y + 6), new PointF(x + 44, y + 14), new PointF(x + 37, y + 22), new PointF(x + 30, y + 14) });
-                            Blob(g, gem, Color.FromArgb(200, 255, 255), Color.FromArgb(40, 190, 220), 1.5f);
-                        }
-                    }
-                    else if (zone == 0)
-                    {
-                        for (int d2 = 0; d2 < 5; d2++)
-                            using (var dot = Ellipse(x + 8 + random.Next(58), y + 8 + random.Next(14), 1.6f, 1.6f)) Fill(g, dot, Color.FromArgb(60, 90, 30, 10));
-                    }
+                    Crescent(g, block, -4, -4, Color.FromArgb(60, 90, 30, 0));
+                    Crescent(g, block, 3, 3, Color.FromArgb(90, 255, 240, 210));
+                }
+        }
+        else if (zone == 1)
+        {
+            using (var grain = new Pen(Color.FromArgb(70, 60, 30, 10), 3) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawBezier(grain, -10, 52, 50, 48, 110, 56, w + 10, 52);
+                g.DrawBezier(grain, -10, 70, 40, 74, 120, 66, w + 10, 70);
+            }
+            using (var knot = Ellipse(edge ? 40 : 110, 61, 9, 5))
+            using (var pen = new Pen(Color.FromArgb(110, 60, 30, 10), 3)) g.DrawPath(pen, knot);
+        }
+        else if (zone == 2)
+        {
+            using (var facet = new SolidBrush(Color.FromArgb(90, 255, 255, 255)))
+            {
+                g.FillPolygon(facet, new[] { new PointF(10, 40), new PointF(52, 40), new PointF(24, 86), new PointF(-2, 86) });
+                if (!edge) g.FillPolygon(facet, new[] { new PointF(96, 40), new PointF(120, 40), new PointF(100, 86), new PointF(86, 86) });
+            }
+            using (var star = new SolidBrush(Color.White)) g.FillPolygon(star, Star(edge ? 50 : 140, 58, 6, 2));
+        }
+        else
+        {
+            using (var inlay = new Pen(Color.FromArgb(200, 240, 190, 70), 3)) g.DrawLine(inlay, -50, 64, w + 10, 64);
+            foreach (float x in edge ? new[] { 36f } : new[] { 40f, 120f })
+            {
+                using (var glow = Ellipse(x, 64, 16, 16))
+                using (var brush = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(220, 120, 255, 240), SurroundColors = new[] { Color.FromArgb(0, 120, 255, 240) } })
+                    g.FillPath(brush, glow);
+                using (var gem = new GraphicsPath())
+                {
+                    gem.AddPolygon(new[] { new PointF(x, 54), new PointF(x + 8, 64), new PointF(x, 74), new PointF(x - 8, 64) });
+                    Blob(g, gem, Color.FromArgb(210, 255, 255), Color.FromArgb(40, 190, 220), 1.5f);
                 }
             }
         }
-
-        // The ledge along the top.
-        Color[] ledgeTop = { Color.FromArgb(236, 226, 206), Color.FromArgb(150, 230, 80), Color.FromArgb(255, 255, 255), Color.FromArgb(255, 230, 120) };
-        Color[] ledgeBottom = { Color.FromArgb(170, 156, 136), Color.FromArgb(60, 150, 50), Color.FromArgb(196, 224, 250), Color.FromArgb(196, 130, 20) };
-        using (var shadow = new SolidBrush(Color.FromArgb(90, 20, 10, 30))) g.FillRectangle(shadow, -2, 26, w + 4, 6);
-        using (var ledge = new LinearGradientBrush(new RectangleF(0, 2, w, 26), ledgeTop[zone], ledgeBottom[zone], 90f))
-            g.FillRectangle(ledge, -2, 2, w + 4, 24);
-        using (var hi = new SolidBrush(Color.FromArgb(200, 255, 255, 250))) g.FillRectangle(hi, -2, 4, w + 4, 3);
-        if (zone == 0 || zone == 3)
-            using (var seam = new Pen(zone == 3 ? Color.FromArgb(140, 150, 90, 10) : Color.FromArgb(90, 110, 96, 80), 2))
-                for (float x = edge ? 30 : 60; x < w; x += 80) g.DrawLine(seam, x, 8, x, 24);
-
-        for (float x = 6; x < w; x += 23)
-        {
-            float r = 4 + (float)random.NextDouble() * 4;
-            if (zone == 0)
-            {
-                using (var moss = Ellipse(x + random.Next(8), 4, r * 1.6f, r))
-                using (var brush = new LinearGradientBrush(new RectangleF(x - 8, -4, 30, 18), Color.FromArgb(150, 210, 80), Color.FromArgb(70, 140, 40), 90f))
-                    g.FillPath(brush, moss);
-            }
-            else if (zone == 1)
-            {
-                // Grass blades and a hanging vine now and then.
-                using (var blade = new Pen(Color.FromArgb(90, 180, 50), 3) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                    g.DrawLine(blade, x, 8, x + 4, 2);
-                if (((int)x / 23) % 3 == 1)
-                {
-                    float len = 30 + r * 5;
-                    using (var vine = new Pen(Color.FromArgb(60, 150, 50), 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                        g.DrawBezier(vine, x, 24, x + 8, 24 + len / 3, x - 6, 24 + len * 0.66f, x + 3, 24 + len);
-                    using (var leaf = Ellipse(x + 5, 24 + len, 6, 4)) Fill(g, leaf, Color.FromArgb(110, 200, 70));
-                }
-            }
-            else if (zone == 2)
-            {
-                using (var bump = Ellipse(x + random.Next(8), 6, r * 2, r * 0.9f)) Fill(g, bump, Color.White);
-                using (var icicle = new SolidBrush(Color.FromArgb(220, 230, 248, 255)))
-                    g.FillPolygon(icicle, new[] { new PointF(x + 2, 26), new PointF(x + 12, 26), new PointF(x + 7, 34 + r * 2) });
-            }
-        }
-
-        using (var bottom = new SolidBrush(Color.FromArgb(70, 0, 0, 20))) g.FillRectangle(bottom, -2, 86, w + 4, 10);
-        g.Restore(s);
-
-        using (var pen = new Pen(Outline, 3.5f))
-        {
-            if (edge) g.DrawPath(pen, shape);
-            else { g.DrawLine(pen, -2, 2, w + 2, 2); g.DrawLine(pen, -2, 94, w + 2, 94); }
-        }
-
-        shape.Dispose();
     }
 
     static int Clamp(int v) { return Math.Max(0, Math.Min(255, v)); }

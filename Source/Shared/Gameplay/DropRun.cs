@@ -71,6 +71,7 @@ public sealed class DropRun
 
     private readonly Random _random;
     private readonly List<RunEvent> _events = [];
+    private int _lastPowerIndex = -10;
 
     /// <summary>Starts a new fall.</summary>
     /// <param name="seed">Random seed, so tests and demos can replay the same run.</param>
@@ -102,15 +103,18 @@ public sealed class DropRun
     public float Elapsed { get; private set; }
 
     /// <summary>Fall speed in virtual pixels per second; it grows with every floor passed.</summary>
-    public float Speed => Math.Min(MaxSpeed, BaseSpeed + (FloorsPassed * 18));
+    public float Speed => Math.Min(MaxSpeed, BaseSpeed + (FloorsPassed * 12));
 
     /// <summary>How deep the run is, from 0 at the start to 1 at maximum speed.</summary>
-    public float Depth => (Speed - BaseSpeed) / (MaxSpeed - BaseSpeed);
+    public float Depth => Math.Min(1, FloorsPassed / (float)(LastZone * FloorsPerZone));
+
+    /// <summary>Slow motion: 55% speed, easing back to full speed over its last 1.5 seconds.</summary>
+    public float TimeScale => SlowTime <= 0 ? 1 : SlowTime > 1.5f ? 0.55f : 1 - (0.45f * SlowTime / 1.5f);
 
     /// <summary>The gap width for the next floor: it narrows as the run goes on.</summary>
     /// <param name="floorsPassed">Floors passed so far.</param>
     /// <returns>Gap width in virtual pixels.</returns>
-    public static float GapWidthFor(int floorsPassed) => Math.Max(150, 330 - (floorsPassed * 4));
+    public static float GapWidthFor(int floorsPassed) => Math.Max(150, 330 - (floorsPassed * 3));
 
     /// <summary>Advances the run.</summary>
     /// <param name="dt">Seconds since the last update.</param>
@@ -130,13 +134,13 @@ public sealed class DropRun
 
         MagnetTime = Math.Max(0, MagnetTime - dt);
         SlowTime = Math.Max(0, SlowTime - dt);
-        float rise = Speed * (SlowTime > 0 ? 0.55f : 1) * dt;
+        float rise = Speed * TimeScale * dt;
         foreach (Floor floor in Floors)
         {
             floor.Y -= rise;
             if (floor.Moves)
             {
-                floor.DriftPhase += dt * 1.6f;
+                floor.DriftPhase += dt * 1.6f * TimeScale;
                 floor.GapCenter = floor.BaseCenter + (MathF.Sin(floor.DriftPhase) * floor.DriftAmplitude);
             }
         }
@@ -290,8 +294,24 @@ public sealed class DropRun
             DriftPhase = _random.NextSingle() * MathF.Tau,
         });
 
+        // One item per stretch between floors: about every tenth stretch (never closer than
+        // seven apart) holds a power-up instead of a banana, so power-ups stay special.
+        bool power = index >= 5 && index - _lastPowerIndex >= 7 && _random.NextDouble() < 0.3;
+        if (power)
+        {
+            _lastPowerIndex = index;
+            int roll = _random.Next(10);
+            PowerKind kind = roll < 3 ? PowerKind.Shield : roll < 7 ? PowerKind.Magnet : PowerKind.Slow;
+            if (kind == PowerKind.Shield && Shielded)
+            {
+                kind = PowerKind.Magnet;
+            }
+
+            PowerUps.Add(new PowerUp { X = 70 + (_random.NextSingle() * (Width - 140)), Y = y + (FloorSpacing / 2), Kind = kind });
+        }
+
         // A banana halfway to the next floor, away from the gap so it is a choice, not a freebie.
-        if (_random.NextDouble() < 0.7)
+        if (!power && _random.NextDouble() < 0.7)
         {
             Bananas.Add(new Banana
             {
@@ -301,11 +321,5 @@ public sealed class DropRun
             });
         }
 
-        // Now and then a power-up, a quarter of the way to the next floor.
-        if (index >= 4 && _random.NextDouble() < 0.16)
-        {
-            float px = 70 + (_random.NextSingle() * (Width - 140));
-            PowerUps.Add(new PowerUp { X = px, Y = y + (FloorSpacing * 0.27f), Kind = (PowerKind)_random.Next(3) });
-        }
     }
 }

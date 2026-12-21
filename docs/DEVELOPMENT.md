@@ -50,17 +50,20 @@ rendering or input code, so the tests can drive it directly.
 
 - The game uses the original 768x1280 portrait screen. Other window sizes are letterboxed.
   The monkey stays at a fixed height while floors and bananas rise towards it.
-- Floors are 540 pixels apart. The fall starts at 360 px/s and gains 18 px/s
+- Floors are 540 pixels apart. The fall starts at 360 px/s and gains 12 px/s
   per floor, up to 1200 px/s.
-- The first gaps are 330 pixels wide. They narrow by 4 pixels per floor, down
+- The first gaps are 330 pixels wide. They narrow by 3 pixels per floor, down
   to 150 pixels. The monkey's hitbox is 64x80 pixels, slightly smaller than the sprite, as in the original.
 - Warm-up: each of the first four gaps is at most 160 pixels left or right of
   the one before it.
 - Every 15 floors starts a new zone with its own floor style: Brick Sky, Jungle,
   Ice Peaks and Golden Night.
-- From floor 4 on, a power-up bubble appears between floors 16% of the time:
-  a shield that smashes through one floor, a banana magnet (8 s) or slow
-  motion (5 s, 55% speed).
+- Each stretch between floors holds one item at most. From floor 5 on, about
+  every tenth stretch (never closer than seven apart) holds a power-up instead
+  of a banana: a shield that smashes through one floor (30%), a banana magnet
+  for 8 s (40%) or slow motion for 5 s (30%). Slow motion runs at 55% speed and
+  eases back to full speed over its last 1.5 seconds.
+- The sky goes from day to night over the first three zones, by floors passed.
 - Passing a gap within 16 pixels of its edge is a close call worth 2 extra points.
 - From the fifteenth floor on, some floors slide from side to side. These floors are
   tinted red and show arrows in their gap.
@@ -86,7 +89,8 @@ edit the script and run `pwsh -File Tools/RefreshArtwork.ps1` to regenerate them
 right, dizzy and blink. [Art.cs](../Source/Shared/Graphics/Art.cs) picks the
 frame, adds squash and stretch, halos and sparkles, and draws the 9-slice
 buttons and panels. [Scenery.cs](../Source/Shared/Graphics/Scenery.cs) adds the
-day-to-night sky, sun rays, stars, birds, three cloud layers, speed lines,
+day-to-night sky, sun rays, stars, birds, and three parallax depths of clouds and
+speed lines (the nearest pass in front of the floors),
 particles and confetti. Text uses Lilita One
 ([Artwork/Fonts](../Artwork/Fonts)), built into two sprite fonts in
 [Content/Assets/Font](../Content/Assets/Font).

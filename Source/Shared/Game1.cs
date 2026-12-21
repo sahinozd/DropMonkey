@@ -184,8 +184,8 @@ public sealed class Game1 : Game
 
         bool inRun = Screen is Screen.Ready or Screen.Playing or Screen.Paused;
         _scenery.Depth = MathHelper.Lerp(_scenery.Depth, inRun || Screen is Screen.Crashed or Screen.GameOver ? _run.Depth : 0, dt * 2);
-        _scenery.Rush = Screen == Screen.Playing ? 0.2f + _run.Depth : 0;
-        _scenery.Update(dt, Screen switch { Screen.Playing => _run.Speed, Screen.Paused => 0, Screen.Crashed => 60, _ => 150 });
+        _scenery.Rush = Screen == Screen.Playing ? 0.45f + (_run.Depth * 0.55f) : 0;
+        _scenery.Update(dt, Screen switch { Screen.Playing => _run.Speed * _run.TimeScale, Screen.Paused => 0, Screen.Crashed => 60, _ => 150 });
         _sound.Ambience(Screen is Screen.Ready or Screen.Playing, _run.Depth);
         base.Update(gameTime);
     }
@@ -584,7 +584,7 @@ public sealed class Game1 : Game
         _newBest = screen == Screen.GameOver;
         _globalStatus = screen == Screen.GameOver ? "WORLD RANK #7!" : "";
         _scenery.Depth = screen is Screen.Menu or Screen.About ? 0 : _run.Depth;
-        _scenery.Rush = screen == Screen.Playing ? 0.2f + _run.Depth : 0;
+        _scenery.Rush = screen == Screen.Playing ? 0.45f + (_run.Depth * 0.55f) : 0;
         Screen = screen;
     }
 

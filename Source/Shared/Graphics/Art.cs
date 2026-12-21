@@ -285,9 +285,6 @@ public sealed class Art
         Color tint = floor.Moves ? new Color(255, 205, 190) : Color.White;
         Bricks(sb, floor.GapLeft, floor.Y, -1, tint, floor.Zone);
         Bricks(sb, floor.GapRight, floor.Y, 1, tint, floor.Zone);
-        float pulse = 0.5f + (0.5f * MathF.Sin(time * 6));
-        Halo(sb, new Vector2(floor.GapLeft, floor.Y + 30), 34, Color.White * (0.25f + (0.25f * pulse)));
-        Halo(sb, new Vector2(floor.GapRight, floor.Y + 30), 34, Color.White * (0.25f + (0.25f * pulse)));
         if (floor.Moves)
         {
             float dir = MathF.Cos(floor.DriftPhase) >= 0 ? 1 : -1;
@@ -305,7 +302,7 @@ public sealed class Art
         float tile = Floor.Width * s;
         float cap = FloorEdge.Width * s;
         Rect(sb, direction < 0 ? 0 : edge, y + DropRun.FloorThickness - 2, direction < 0 ? edge : DropRun.Width - edge, 10, Color.Black * 0.16f);
-        float x = edge - (direction * cap * 0.5f);
+        float x = edge + (direction * cap * 0.5f);
         while (direction < 0 ? x > -tile : x < DropRun.Width + tile)
         {
             sb.Draw(Floor, new Vector2(direction < 0 ? x - tile : x, y), null, tint, 0, Vector2.Zero, s, SpriteEffects.None, 0);

@@ -25,10 +25,14 @@ public sealed class Scenery
         new(255, 214, 40), new(240, 60, 50), new(80, 200, 255), new(140, 236, 60), new(255, 255, 255),
     ];
 
+    private static readonly float[] CloudSpeeds = [0.1f, 0.35f, 1.4f];
+    private static readonly float[] CloudScales = [0.4f, 0.7f, 1.3f];
+    private static readonly float[] LineSpeeds = [1.3f, 2.2f, 3.4f];
+
     private readonly Random _random = new(7);
     private readonly List<Cloud> _clouds = [];
     private readonly Vector3[] _stars = new Vector3[70];
-    private readonly Vector3[] _lines = new Vector3[16];
+    private readonly Vector4[] _lines = new Vector4[30];
     private readonly List<Particle> _particles = [];
     private Vector2 _flock = new(-400, 300);
     private float _flockSpeed = 90;
@@ -38,7 +42,7 @@ public sealed class Scenery
     {
         for (int layer = 0; layer < 3; layer++)
         {
-            for (int i = 0; i < 7 - (layer * 2); i++)
+            for (int i = 0; i < (layer == 2 ? 2 : 7 - (layer * 2)); i++)
             {
                 _clouds.Add(new Cloud(layer, Rand(-150, DropRun.Width), Rand(0, DropRun.Height), _random.Next(2) == 0));
             }
@@ -51,7 +55,7 @@ public sealed class Scenery
 
         for (int i = 0; i < _lines.Length; i++)
         {
-            _lines[i] = new Vector3(Rand(0, DropRun.Width), Rand(0, DropRun.Height), Rand(80, 240));
+            _lines[i] = NewLine(i % 3, Rand(0, DropRun.Height));
         }
     }
 
@@ -68,7 +72,7 @@ public sealed class Scenery
     {
         foreach (Cloud cloud in _clouds)
         {
-            cloud.Y -= speed * dt * (0.12f + (cloud.Layer * 0.32f));
+            cloud.Y -= speed * dt * CloudSpeeds[cloud.Layer];
             cloud.X += dt * (6 + (cloud.Layer * 4));
             if (cloud.Y < -220 || cloud.X > DropRun.Width + 40)
             {
@@ -86,10 +90,10 @@ public sealed class Scenery
 
         for (int i = 0; i < _lines.Length; i++)
         {
-            _lines[i].Y -= speed * dt * 1.8f;
+            _lines[i].Y -= speed * dt * LineSpeeds[(int)_lines[i].W];
             if (_lines[i].Y < -_lines[i].Z)
             {
-                _lines[i] = new Vector3(Rand(0, DropRun.Width), DropRun.Height + Rand(0, 300), Rand(80, 240));
+                _lines[i] = NewLine((int)_lines[i].W, DropRun.Height + Rand(0, 300));
             }
         }
 
@@ -171,20 +175,15 @@ public sealed class Scenery
         DrawClouds(sb, art, 0, night);
         DrawBirds(sb, art, time, day);
         DrawClouds(sb, art, 1, night);
+        DrawLines(sb, art, 0);
+        DrawLines(sb, art, 1);
     }
 
     /// <summary>Draws the front cloud layer, speed lines and particles over the playfield.</summary>
     public void DrawFront(SpriteBatch sb, Art art)
     {
         DrawClouds(sb, art, 2, Math.Clamp((Depth - 0.55f) / 0.4f, 0, 1));
-        float rush = Math.Clamp(Rush, 0, 1);
-        if (rush > 0.01f)
-        {
-            foreach (Vector3 l in _lines)
-            {
-                art.Line(sb, new Vector2(l.X, l.Y), new Vector2(l.X, l.Y + l.Z), 3, Color.White * 0.28f * rush);
-            }
-        }
+        DrawLines(sb, art, 2);
 
         foreach (Particle p in _particles)
         {
@@ -203,10 +202,34 @@ public sealed class Scenery
         sb.Draw(art.Vignette, new Rectangle(0, 0, (int)DropRun.Width, (int)DropRun.Height), Color.White * 0.75f);
     }
 
+    // Speed lines at three depths: far lines are thin, faint and slow; near lines are long,
+    // bold and fast, and pass in front of the floors.
+    private void DrawLines(SpriteBatch sb, Art art, int layer)
+    {
+        float rush = Math.Clamp(Rush, 0, 1);
+        if (rush < 0.01f)
+        {
+            return;
+        }
+
+        float width = 2 + (layer * 2.5f);
+        float alpha = (0.22f + (layer * 0.16f)) * rush;
+        foreach (Vector4 l in _lines.Where(l => (int)l.W == layer))
+        {
+            var top = new Vector2(l.X, l.Y);
+            var end = new Vector2(l.X, l.Y + l.Z);
+            art.Line(sb, top, end, width * 2.2f, Color.White * alpha * 0.35f);
+            art.Line(sb, top + new Vector2(0, l.Z * 0.15f), end, width, Color.White * alpha);
+        }
+    }
+
+    private Vector4 NewLine(int layer, float y) =>
+        new(Rand(0, DropRun.Width), y, Rand(60, 140) * (1 + (layer * 1.2f)), layer);
+
     private void DrawClouds(SpriteBatch sb, Art art, int layer, float night)
     {
-        float scale = 0.45f + (layer * 0.3f);
-        float alpha = (layer == 2 ? 0.45f : 0.7f + (layer * 0.25f)) * (1 - (night * 0.65f));
+        float scale = CloudScales[layer];
+        float alpha = (layer == 2 ? 0.4f : 0.7f + (layer * 0.25f)) * (1 - (night * 0.65f));
         Color tint = Color.Lerp(Color.White, new Color(150, 160, 220), night);
         foreach (Cloud c in _clouds.Where(c => c.Layer == layer))
         {
