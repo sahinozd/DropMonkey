@@ -28,7 +28,7 @@ try {
     Write-Host $deployed
     if ($deployed -match 'https://[\w.-]+\.workers\.dev') {
         Write-Host "Scoreboard live at $($Matches[0])/api/scores"
-        Write-Host "Set <ScoreboardUrl>$($Matches[0])</ScoreboardUrl> in Resources/Identity.props, or the SCOREBOARD_URL repository variable."
+        Write-Host "Set <ScoreboardUrl>$($Matches[0])</ScoreboardUrl> in Resources/Identity.props and commit it."
     }
 }
 finally {

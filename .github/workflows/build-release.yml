@@ -36,7 +36,7 @@ jobs:
         run: dotnet test Tests/DropMonkey.Tests.csproj -c Release
 
       - name: Publish game package
-        run: dotnet publish ${{ env.PROJECT }} -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish -p:ScoreboardUrl="${{ vars.SCOREBOARD_URL }}"
+        run: dotnet publish ${{ env.PROJECT }} -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
 
       - name: Zip package
         run: Compress-Archive -Path publish\* -DestinationPath DropMonkey-win-x64.zip
@@ -107,7 +107,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: >
           dotnet build $PROJECT -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"
-          -p:ApplicationDisplayVersion=$VERSION -p:ApplicationVersion=$VERSION_CODE -p:ScoreboardUrl="${{ vars.SCOREBOARD_URL }}" $SIGNING
+          -p:ApplicationDisplayVersion=$VERSION -p:ApplicationVersion=$VERSION_CODE $SIGNING
 
       - name: Name the APK
         run: cp Platforms/Android/bin/Release/net11.0-android/com.SahinOzdemir.DropMonkey-Signed.apk DropMonkey-android.apk

@@ -158,14 +158,14 @@ The script:
 5. Deploys the Worker and prints its URL, for example
    `https://dropmonkey-scores.<your-subdomain>.workers.dev`.
 
-Then point the game at the URL. Either set it in Identity.props:
+Then point the game at the URL in Identity.props:
 
 ```xml
 <ScoreboardUrl>https://dropmonkey-scores.your-subdomain.workers.dev</ScoreboardUrl>
 ```
 
-Or set a `SCOREBOARD_URL` **repository variable** on GitHub, which the release
-workflow passes to the Windows and Android builds. The URL is public by design.
+The URL is public by design, so it is committed and the release workflow builds
+with it.
 
 ### Automatic Deploys (Optional)
 
