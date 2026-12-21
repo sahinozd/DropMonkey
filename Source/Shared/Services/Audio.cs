@@ -53,6 +53,23 @@ public sealed class GameSound
         Play(_whoosh, 0.8f, -0.3f);
     }
 
+    /// <summary>Picking up a power-up: a bright banana chime over a whoosh.</summary>
+    public void PowerUp()
+    {
+        Play(_banana, 1, 0.9f);
+        Play(_whoosh, 0.7f, 0.4f);
+    }
+
+    /// <summary>The shield smashing through a floor.</summary>
+    public void Smash()
+    {
+        Play(_thump, 1, 0.3f);
+        Play(_whoosh, 0.9f, -0.5f);
+    }
+
+    /// <summary>A close call: a quick high ding.</summary>
+    public void NearMiss() => Play(_pass, 0.5f, 0.9f);
+
     public void Crash()
     {
         Play(_thump, 0.9f, 0);

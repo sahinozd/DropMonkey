@@ -56,6 +56,12 @@ rendering or input code, so the tests can drive it directly.
   to 150 pixels. The monkey's hitbox is 64x80 pixels, slightly smaller than the sprite, as in the original.
 - Warm-up: each of the first four gaps is at most 160 pixels left or right of
   the one before it.
+- Every 15 floors starts a new zone with its own floor style: Brick Sky, Jungle,
+  Ice Peaks and Golden Night.
+- From floor 4 on, a power-up bubble appears between floors 16% of the time:
+  a shield that smashes through one floor, a banana magnet (8 s) or slow
+  motion (5 s, 55% speed).
+- Passing a gap within 16 pixels of its edge is a close call worth 2 extra points.
 - From the fifteenth floor on, some floors slide from side to side. These floors are
   tinted red and show arrows in their gap.
 - There is a 70% chance of a banana halfway between two floors, and an 8% chance
@@ -84,7 +90,7 @@ day-to-night sky, sun rays, stars, birds, three cloud layers, speed lines,
 particles and confetti. Text uses Lilita One
 ([Artwork/Fonts](../Artwork/Fonts)), built into two sprite fonts in
 [Content/Assets/Font](../Content/Assets/Font).
-The title logo, candy buttons, floating islands and the vignette come from the same
+The title logo, candy buttons, zone floors, power-up bubbles and the vignette come from the same
 script; the logo is drawn with Lilita One, so it needs the font file in
 [Artwork/Fonts](../Artwork/Fonts).
 

@@ -22,6 +22,45 @@ public class DropRunTests
     }
 
     [Fact]
+    public void AShieldSmashesThroughOneFloor()
+    {
+        var run = new DropRun(2);
+        run.PowerUps.Add(new PowerUp { X = run.MonkeyX, Y = DropRun.MonkeyY, Kind = PowerKind.Shield });
+        run.Update(Step);
+        Assert.True(run.Shielded);
+
+        Floor floor = run.Floors[0];
+        floor.DriftAmplitude = 0;
+        floor.GapCenter = floor.BaseCenter = 100;
+        for (int i = 0; i < 400 && run.FloorsPassed == 0 && !run.IsOver; i++)
+        {
+            run.TargetX = DropRun.Width - 50;
+            run.Update(Step);
+        }
+
+        Assert.False(run.IsOver);
+        Assert.True(floor.Smashed);
+        Assert.False(run.Shielded);
+    }
+
+    [Fact]
+    public void FallingFifteenFloorsEntersTheNextZone()
+    {
+        var run = new DropRun(4);
+        bool announced = false;
+        for (int i = 0; i < 4000 && run.FloorsPassed < DropRun.FloorsPerZone && !run.IsOver; i++)
+        {
+            run.TargetX = NextFloor(run).GapCenter;
+            run.Update(Step);
+            announced |= run.Events.Any(e => e.Kind == RunEventKind.ZoneReached && e.Points == 1);
+        }
+
+        Assert.False(run.IsOver);
+        Assert.Equal(1, run.Zone);
+        Assert.True(announced);
+    }
+
+    [Fact]
     public void HittingAFloorEndsTheRun()
     {
         var run = new DropRun(2);

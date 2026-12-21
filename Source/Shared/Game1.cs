@@ -58,6 +58,10 @@ public sealed class Game1 : Game
     private float _shake;
     private float _flash;
     private float _banner;
+    private string _bannerText = "";
+    private static readonly string[] ZoneNames = ["BRICK SKY", "JUNGLE", "ICE PEAKS", "GOLDEN NIGHT"];
+    private static readonly string[] PowerNames = ["SHIELD!", "MAGNET!", "SLOW MOTION!"];
+    private static readonly Color[] PowerColors = [new(70, 170, 255), new(255, 80, 80), new(170, 100, 255)];
     private float _fade;
     private float _scorePop;
     private int _lastScore;
@@ -355,6 +359,7 @@ public sealed class Game1 : Game
                     {
                         _sound.SpeedUp();
                         _banner = 1.4f;
+                        _bannerText = "SPEED UP!";
                         _flash = 0.6f;
                     }
 
@@ -368,6 +373,32 @@ public sealed class Game1 : Game
                     break;
                 case RunEventKind.BananaMissed:
                     _popups.Add(("COMBO LOST", new Vector2(C, 240), Color.White, 0.8f));
+                    break;
+                case RunEventKind.PowerUp:
+                    _sound.PowerUp();
+                    _scenery.Burst(at, PowerColors[e.Points], 26, 480, 300);
+                    _popups.Add((PowerNames[e.Points], at - new Vector2(0, 60), PowerColors[e.Points], 1.1f));
+                    _flash = 0.25f;
+                    break;
+                case RunEventKind.ShieldBreak:
+                    _sound.Smash();
+                    _shake = 0.7f;
+                    _flash = 0.5f;
+                    _scenery.Burst(at + new Vector2(0, 30), new Color(200, 120, 60), 40, 700);
+                    _scenery.Burst(at, new Color(150, 210, 255), 24, 520, 200);
+                    _popups.Add(("SMASH!", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Color.White, 1));
+                    break;
+                case RunEventKind.NearMiss:
+                    _sound.NearMiss();
+                    _scenery.Burst(at, Art.Lime, 14, 360, -100);
+                    _popups.Add(("CLOSE CALL! +2", at + new Vector2(0, -110), Art.Lime, 1));
+                    break;
+                case RunEventKind.ZoneReached:
+                    _sound.SpeedUp();
+                    _banner = 2.2f;
+                    _bannerText = $"ZONE {e.Points + 1}\n{ZoneNames[e.Points]}";
+                    _flash = 0.7f;
+                    _scenery.ConfettiShower();
                     break;
                 case RunEventKind.Crash:
                     _sound.Crash();
@@ -539,6 +570,14 @@ public sealed class Game1 : Game
             _trail[0] = new Vector2(_run.MonkeyX, DropRun.MonkeyY);
         }
 
+        if (screen == Screen.Playing)
+        {
+            // Show off a shield on the monkey and a magnet bubble on the way.
+            _run.PowerUps.Add(new PowerUp { X = _run.MonkeyX, Y = DropRun.MonkeyY, Kind = PowerKind.Shield });
+            _run.Update(1 / 60f);
+            _run.PowerUps.Add(new PowerUp { X = 560, Y = DropRun.MonkeyY + 360, Kind = PowerKind.Magnet });
+        }
+
         _popups.Clear();
         _time = 2.4f;
         _stateTime = 2;
@@ -608,6 +647,29 @@ public sealed class Game1 : Game
         _sb.End();
     }
 
+    // Active power-ups as small bubbles with a draining bar, top left.
+    private void DrawPowerTimers()
+    {
+        if (Screen != Screen.Playing)
+        {
+            return;
+        }
+
+        var at = new Vector2(70, 90);
+        foreach ((int kind, float left, float total) in new[] { (0, _run.Shielded ? 1f : 0, 1f), (1, _run.MagnetTime, DropRun.MagnetSeconds), (2, _run.SlowTime, DropRun.SlowSeconds) })
+        {
+            if (left <= 0)
+            {
+                continue;
+            }
+
+            _sb.Draw(_art.Powers[kind], at, null, Color.White, 0, new Vector2(64), 0.5f, SpriteEffects.None, 0);
+            _art.Rect(_sb, at.X - 32, at.Y + 38, 64, 8, Color.Black * 0.35f);
+            _art.Rect(_sb, at.X - 32, at.Y + 38, 64 * (left / total), 8, PowerColors[kind]);
+            at.X += 90;
+        }
+    }
+
     private void DrawPlay()
     {
         bool crashed = Screen is Screen.Crashed or Screen.GameOver;
@@ -623,6 +685,11 @@ public sealed class Game1 : Game
             _art.BananaSprite(_sb, new Vector2(b.X, b.Y), _time, b.Golden);
         }
 
+        foreach (PowerUp p in _run.PowerUps.Where(p => !p.Taken))
+        {
+            _art.PowerUpSprite(_sb, new Vector2(p.X, p.Y), _time, (int)p.Kind);
+        }
+
         foreach (Floor f in _run.Floors)
         {
             _art.FloorSprite(_sb, f, _time);
@@ -636,8 +703,25 @@ public sealed class Game1 : Game
             }
         }
 
+        if (_run.MagnetTime > 0 && !crashed)
+        {
+            float k = Math.Min(1, _run.MagnetTime);
+            _art.Halo(_sb, new Vector2(_run.MonkeyX, monkeyY), 150 + (MathF.Sin(_time * 12) * 14), new Color(255, 80, 80) * 0.3f * k);
+        }
+
         _art.MonkeySprite(_sb, new Vector2(_run.MonkeyX, monkeyY), crashed ? 0 : _run.Velocity, _time, 1.2f, Screen == Screen.Crashed ? _stateTime * 9 : 0, crashed);
+        if (_run.Shielded && !crashed)
+        {
+            _art.ShieldBubble(_sb, new Vector2(_run.MonkeyX, monkeyY), _time);
+        }
+
         _scenery.DrawFront(_sb, _art);
+        if (_run.SlowTime > 0)
+        {
+            _art.Rect(_sb, 0, 0, W, H, new Color(120, 80, 255) * 0.14f * Math.Min(1, _run.SlowTime));
+        }
+
+        DrawPowerTimers();
 
         foreach ((string text, Vector2 at, Color color, float life) in _popups)
         {
@@ -655,8 +739,8 @@ public sealed class Game1 : Game
 
         if (_banner > 0)
         {
-            float pop = Math.Min(1, (1.4f - _banner) * 6);
-            _art.Text(_sb, "SPEED UP!", new Vector2(C, 640), 11 * pop, Art.Lime * Math.Min(1, _banner * 3));
+            float pop = Math.Min(1, (2.2f - _banner) * 6);
+            _art.Text(_sb, _bannerText, new Vector2(C, 640), (_bannerText.Contains('\n') ? 10 : 11) * pop, Art.Lime * Math.Min(1, _banner * 3));
         }
 
         if (Screen == Screen.Ready)

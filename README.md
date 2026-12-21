@@ -12,7 +12,8 @@ Drop Monkey is an endless falling game built with [MonoGame](https://monogame.ne
 It started life in 2014 on Windows Phone and Android. This is the remastered
 version: the same helmeted monkey, bananas and brick floors, redrawn as smooth
 HD cartoon art with flapping, blinking and dizzy animations, a sky that turns
-from day to starry night as you fall, the original sounds remixed, smoother
+from day to starry night as you fall, four zones with their own floors, power-ups
+(shield, banana magnet, slow motion), close-call bonuses, the original sounds remixed, smoother
 controls and a working world scoreboard.
 
 <p>

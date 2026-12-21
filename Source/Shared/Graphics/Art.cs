@@ -52,8 +52,9 @@ public sealed class Art
         Monkey = Load("monkey");
         Banana = Load("banana");
         BananaGold = Load("bananaGold");
-        Floor = Load("floor");
-        FloorEdge = Load("floorEdge");
+        FloorTiles = [.. Enumerable.Range(0, 4).Select(z => Load("floor" + z))];
+        FloorEdges = [.. Enumerable.Range(0, 4).Select(z => Load("floorEdge" + z))];
+        Powers = [.. Enumerable.Range(0, 3).Select(k => Load("power" + k))];
         CloudLarge = Load("cloudLarge");
         CloudSmall = Load("cloudSmall");
         ButtonTexture = Load("button");
@@ -67,7 +68,6 @@ public sealed class Art
         Sun = Load("sun");
         ButtonGloss = Load("buttonGloss");
         Logo = Load("logo");
-        Island = Load("island");
         Vignette = Load("vignette");
         Font = content.Load<SpriteFont>("Font/Font");
         Big = content.Load<SpriteFont>("Font/Big");
@@ -80,8 +80,9 @@ public sealed class Art
     public Texture2D Monkey { get; }
     public Texture2D Banana { get; }
     public Texture2D BananaGold { get; }
-    public Texture2D Floor { get; }
-    public Texture2D FloorEdge { get; }
+    public Texture2D[] FloorTiles { get; }
+    public Texture2D[] FloorEdges { get; }
+    public Texture2D[] Powers { get; }
     public Texture2D CloudLarge { get; }
     public Texture2D CloudSmall { get; }
     public Texture2D ButtonTexture { get; }
@@ -95,7 +96,6 @@ public sealed class Art
     public Texture2D Sun { get; }
     public Texture2D ButtonGloss { get; }
     public Texture2D Logo { get; }
-    public Texture2D Island { get; }
     public Texture2D Vignette { get; }
     public SpriteFont Font { get; }
     public SpriteFont Big { get; }
@@ -283,8 +283,8 @@ public sealed class Art
     public void FloorSprite(SpriteBatch sb, Floor floor, float time)
     {
         Color tint = floor.Moves ? new Color(255, 205, 190) : Color.White;
-        Bricks(sb, floor.GapLeft, floor.Y, -1, tint);
-        Bricks(sb, floor.GapRight, floor.Y, 1, tint);
+        Bricks(sb, floor.GapLeft, floor.Y, -1, tint, floor.Zone);
+        Bricks(sb, floor.GapRight, floor.Y, 1, tint, floor.Zone);
         float pulse = 0.5f + (0.5f * MathF.Sin(time * 6));
         Halo(sb, new Vector2(floor.GapLeft, floor.Y + 30), 34, Color.White * (0.25f + (0.25f * pulse)));
         Halo(sb, new Vector2(floor.GapRight, floor.Y + 30), 34, Color.White * (0.25f + (0.25f * pulse)));
@@ -298,8 +298,9 @@ public sealed class Art
         }
     }
 
-    private void Bricks(SpriteBatch sb, float edge, float y, int direction, Color tint)
+    private void Bricks(SpriteBatch sb, float edge, float y, int direction, Color tint, int zone)
     {
+        Texture2D Floor = FloorTiles[zone], FloorEdge = FloorEdges[zone];
         const float s = DropRun.FloorThickness / 96f;
         float tile = Floor.Width * s;
         float cap = FloorEdge.Width * s;
@@ -313,6 +314,30 @@ public sealed class Art
 
         sb.Draw(FloorEdge, new Vector2(direction < 0 ? edge - cap : edge, y), null, tint, 0, Vector2.Zero, s,
             direction < 0 ? SpriteEffects.None : SpriteEffects.FlipHorizontally, 0);
+    }
+
+    /// <summary>A bobbing power-up bubble: 0 shield, 1 magnet, 2 slow motion.</summary>
+    public void PowerUpSprite(SpriteBatch sb, Vector2 pos, float time, int kind, float scale = 1)
+    {
+        Color[] tints = [new(70, 170, 255), new(255, 80, 80), new(170, 100, 255)];
+        Vector2 at = pos + new Vector2(0, MathF.Sin((time * 3) + pos.X) * 8);
+        float pulse = 1 + (MathF.Sin(time * 7) * 0.06f);
+        Halo(sb, at, 80 * scale * pulse, tints[kind] * 0.55f);
+        sb.Draw(Powers[kind], at, null, Color.White, MathF.Sin(time * 2) * 0.12f, new Vector2(64), 0.8f * scale * pulse, SpriteEffects.None, 0);
+        Sparkle(sb, at + (new Vector2(MathF.Cos(time * 3), MathF.Sin(time * 3)) * 52 * scale), 8, Color.White, time);
+    }
+
+    /// <summary>The protective bubble around a shielded monkey.</summary>
+    public void ShieldBubble(SpriteBatch sb, Vector2 at, float time)
+    {
+        float r = 96 + (MathF.Sin(time * 5) * 4);
+        Halo(sb, at, r * 1.4f, new Color(90, 180, 255) * 0.35f);
+        Disc(sb, at, r, new Color(150, 210, 255) * 0.16f);
+        for (int i = 0; i < 3; i++)
+        {
+            float a = (time * 2) + (i * MathF.Tau / 3);
+            Sparkle(sb, at + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * r), 10, Color.White * 0.9f, a);
+        }
     }
 
     /// <summary>The pointing hand for the "drag to steer" hint.</summary>

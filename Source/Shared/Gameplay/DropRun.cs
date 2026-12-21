@@ -1,7 +1,10 @@
 namespace DropMonkey.Gameplay;
 
 /// <summary>Something that happened during an update, for sound, particles and text.</summary>
-public enum RunEventKind { FloorPassed, Banana, GoldenBanana, BananaMissed, Crash }
+public enum RunEventKind { FloorPassed, Banana, GoldenBanana, BananaMissed, Crash, PowerUp, ShieldBreak, NearMiss, ZoneReached }
+
+/// <summary>Power-ups float between floors: a one-hit shield, a banana magnet and slow motion.</summary>
+public enum PowerKind { Shield, Magnet, Slow }
 
 /// <summary>A gameplay event with the world position it happened at.</summary>
 public readonly record struct RunEvent(RunEventKind Kind, float X, float Y, int Points);
@@ -16,10 +19,22 @@ public sealed class Floor
     public float DriftPhase;
     public float BaseCenter;
     public bool Passed;
+    public int Zone;
+    public bool Smashed;
+    public float Clearance = float.MaxValue;
 
     public float GapLeft => GapCenter - (GapWidth / 2);
     public float GapRight => GapCenter + (GapWidth / 2);
     public bool Moves => DriftAmplitude > 0;
+}
+
+/// <summary>A rising power-up bubble.</summary>
+public sealed class PowerUp
+{
+    public float X;
+    public float Y;
+    public PowerKind Kind;
+    public bool Taken;
 }
 
 /// <summary>A rising banana. Golden bananas are rare and worth more.</summary>
@@ -48,6 +63,11 @@ public sealed class DropRun
     public const float BaseSpeed = 360;
     public const float MaxSpeed = 1200;
     public const int MaxComboBonus = 5;
+    public const int FloorsPerZone = 15;
+    public const int LastZone = 3;
+    public const float NearMissMargin = 16;
+    public const float MagnetSeconds = 8;
+    public const float SlowSeconds = 5;
 
     private readonly Random _random;
     private readonly List<RunEvent> _events = [];
@@ -63,6 +83,13 @@ public sealed class DropRun
 
     public List<Floor> Floors { get; } = [];
     public List<Banana> Bananas { get; } = [];
+    public List<PowerUp> PowerUps { get; } = [];
+    public bool Shielded { get; private set; }
+    public float MagnetTime { get; private set; }
+    public float SlowTime { get; private set; }
+
+    /// <summary>The zone (floor style and theme) the monkey is falling through.</summary>
+    public int Zone => Math.Min(LastZone, FloorsPassed / FloorsPerZone);
     public IReadOnlyList<RunEvent> Events => _events;
     public float MonkeyX { get; private set; }
     public float TargetX { get; set; }
@@ -101,7 +128,9 @@ public sealed class DropRun
         MonkeyX += (TargetX - MonkeyX) * (1 - MathF.Exp(-20 * dt));
         Velocity = (MonkeyX - previous) / dt;
 
-        float rise = Speed * dt;
+        MagnetTime = Math.Max(0, MagnetTime - dt);
+        SlowTime = Math.Max(0, SlowTime - dt);
+        float rise = Speed * (SlowTime > 0 ? 0.55f : 1) * dt;
         foreach (Floor floor in Floors)
         {
             floor.Y -= rise;
@@ -115,13 +144,24 @@ public sealed class DropRun
         foreach (Banana banana in Bananas)
         {
             banana.Y -= rise;
+            if (MagnetTime > 0 && !banana.Resolved && banana.Y > MonkeyY - 60 && banana.Y < MonkeyY + 520)
+            {
+                banana.X += (MonkeyX - banana.X) * (1 - MathF.Exp(-7 * dt));
+            }
+        }
+
+        foreach (PowerUp power in PowerUps)
+        {
+            power.Y -= rise;
         }
 
         CheckBananas();
+        CheckPowerUps();
         CheckFloors();
 
         Floors.RemoveAll(f => f.Y < -200);
         Bananas.RemoveAll(b => b.Y < -200);
+        PowerUps.RemoveAll(p => p.Y < -200 || p.Taken);
         if (Floors[^1].Y < Height + 100)
         {
             SpawnFloor(Floors[^1].Y + FloorSpacing);
@@ -136,6 +176,23 @@ public sealed class DropRun
         {
             bool overlapsVertically = bottom > floor.Y && top < floor.Y + FloorThickness;
             bool insideGap = MonkeyX - HitHalfWidth >= floor.GapLeft && MonkeyX + HitHalfWidth <= floor.GapRight;
+            if (overlapsVertically && insideGap)
+            {
+                floor.Clearance = Math.Min(floor.Clearance, Math.Min(MonkeyX - HitHalfWidth - floor.GapLeft, floor.GapRight - MonkeyX - HitHalfWidth));
+            }
+
+            if (overlapsVertically && !insideGap && Shielded)
+            {
+                // The shield smashes a hole in the floor where the monkey hits it.
+                Shielded = false;
+                floor.Smashed = true;
+                floor.DriftAmplitude = 0;
+                floor.GapCenter = floor.BaseCenter = MonkeyX;
+                floor.GapWidth = Math.Max(floor.GapWidth, (HitHalfWidth * 2) + 60);
+                _events.Add(new RunEvent(RunEventKind.ShieldBreak, MonkeyX, floor.Y, 0));
+                continue;
+            }
+
             if (overlapsVertically && !insideGap)
             {
                 IsOver = true;
@@ -149,6 +206,35 @@ public sealed class DropRun
                 FloorsPassed++;
                 Score++;
                 _events.Add(new RunEvent(RunEventKind.FloorPassed, floor.GapCenter, floor.Y, 1));
+                if (!floor.Smashed && floor.Clearance < NearMissMargin)
+                {
+                    Score += 2;
+                    _events.Add(new RunEvent(RunEventKind.NearMiss, MonkeyX, MonkeyY, 2));
+                }
+
+                if (FloorsPassed % FloorsPerZone == 0 && FloorsPassed / FloorsPerZone <= LastZone)
+                {
+                    _events.Add(new RunEvent(RunEventKind.ZoneReached, Width / 2, MonkeyY, Zone));
+                }
+            }
+        }
+    }
+
+    private void CheckPowerUps()
+    {
+        foreach (PowerUp power in PowerUps.Where(p => !p.Taken))
+        {
+            if (Math.Abs(power.X - MonkeyX) < HitHalfWidth + 34 && Math.Abs(power.Y - MonkeyY) < HitHalfHeight + 34)
+            {
+                power.Taken = true;
+                switch (power.Kind)
+                {
+                    case PowerKind.Shield: Shielded = true; break;
+                    case PowerKind.Magnet: MagnetTime = MagnetSeconds; break;
+                    case PowerKind.Slow: SlowTime = SlowSeconds; break;
+                }
+
+                _events.Add(new RunEvent(RunEventKind.PowerUp, power.X, power.Y, (int)power.Kind));
             }
         }
     }
@@ -195,6 +281,7 @@ public sealed class DropRun
 
         Floors.Add(new Floor
         {
+            Zone = Math.Min(LastZone, index / FloorsPerZone),
             Y = y,
             GapWidth = width,
             GapCenter = center,
@@ -212,6 +299,13 @@ public sealed class DropRun
                 Y = y + (FloorSpacing / 2),
                 Golden = _random.NextDouble() < 0.08,
             });
+        }
+
+        // Now and then a power-up, a quarter of the way to the next floor.
+        if (index >= 4 && _random.NextDouble() < 0.16)
+        {
+            float px = 70 + (_random.NextSingle() * (Width - 140));
+            PowerUps.Add(new PowerUp { X = px, Y = y + (FloorSpacing * 0.27f), Kind = (PowerKind)_random.Next(3) });
         }
     }
 }

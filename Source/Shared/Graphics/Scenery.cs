@@ -29,7 +29,6 @@ public sealed class Scenery
     private readonly List<Cloud> _clouds = [];
     private readonly Vector3[] _stars = new Vector3[70];
     private readonly Vector3[] _lines = new Vector3[16];
-    private readonly Vector3[] _islands = [new(640, 1160, 0.5f), new(130, 1750, 0.4f)];
     private readonly List<Particle> _particles = [];
     private Vector2 _flock = new(-400, 300);
     private float _flockSpeed = 90;
@@ -75,15 +74,6 @@ public sealed class Scenery
             {
                 cloud.Y = cloud.Y < -220 ? DropRun.Height + Rand(40, 300) : cloud.Y;
                 cloud.X = Rand(-300, DropRun.Width - 100);
-            }
-        }
-
-        for (int i = 0; i < _islands.Length; i++)
-        {
-            _islands[i].Y -= speed * dt * 0.05f * (_islands[i].Z * 2);
-            if (_islands[i].Y < -250)
-            {
-                _islands[i] = new Vector3(Rand(80, DropRun.Width - 80), DropRun.Height + Rand(250, 900), Rand(0.35f, 0.6f));
             }
         }
 
@@ -176,14 +166,6 @@ public sealed class Scenery
                     art.Sparkle(sb, new Vector2(s.X, s.Y), 6 * twinkle, Color.White * night * twinkle);
                 }
             }
-        }
-
-        Color haze = Color.Lerp(Palettes[i].Bottom, Palettes[i + 1].Bottom, f);
-        foreach (Vector3 island in _islands)
-        {
-            Color tint = Color.Lerp(Color.White, haze, 0.35f + (night * 0.4f));
-            sb.Draw(art.Island, new Vector2(island.X, island.Y), null, tint, MathF.Sin((time * 0.5f) + island.X) * 0.03f,
-                new Vector2(art.Island.Width, art.Island.Height) / 2, island.Z, SpriteEffects.None, 0);
         }
 
         DrawClouds(sb, art, 0, night);
