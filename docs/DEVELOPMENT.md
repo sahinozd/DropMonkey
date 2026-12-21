@@ -50,11 +50,13 @@ rendering or input code, so the tests can drive it directly.
 
 - The game uses the original 768x1280 portrait screen. Other window sizes are letterboxed.
   The monkey stays at a fixed height while floors and bananas rise towards it.
-- Floors are 540 pixels apart. The fall starts at 480 px/s and gains 16 px/s
+- Floors are 540 pixels apart. The fall starts at 360 px/s and gains 18 px/s
   per floor, up to 1200 px/s.
-- The first gaps are 280 pixels wide. They narrow by 3.5 pixels per floor, down
+- The first gaps are 330 pixels wide. They narrow by 4 pixels per floor, down
   to 150 pixels. The monkey's hitbox is 64x80 pixels, slightly smaller than the sprite, as in the original.
-- From the twelfth floor on, some floors slide from side to side. These floors are
+- Warm-up: each of the first four gaps is at most 160 pixels left or right of
+  the one before it.
+- From the fifteenth floor on, some floors slide from side to side. These floors are
   tinted red and show arrows in their gap.
 - There is a 70% chance of a banana halfway between two floors, and an 8% chance
   of a golden one. A banana scores 1 (gold: 3) plus a combo bonus: +1 for each

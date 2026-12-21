@@ -152,8 +152,8 @@ public sealed class Scenery
             art.Line(sb, sun, sun + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * 900), 70, Color.White * 0.035f * day);
         }
 
-        art.Halo(sb, sun, 260, new Color(255, 240, 200) * 0.45f * day);
-        art.Disc(sb, sun, 62, new Color(255, 246, 214) * day);
+        art.Halo(sb, sun, 340, new Color(255, 236, 190) * 0.3f * day);
+        sb.Draw(art.Sun, sun, null, Color.White * day, 0, new Vector2(128), 1.3f + (MathF.Sin(time * 1.3f) * 0.03f), SpriteEffects.None, 0);
 
         if (night > 0)
         {

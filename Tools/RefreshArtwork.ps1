@@ -2,7 +2,7 @@
 .SYNOPSIS
     Paints Drop Monkey's HD sprites into Content/Assets/Sprites.
 .DESCRIPTION
-    An HD remake of the 2014 pixel art: the same red-brown monkey, bananas, brick floors and
+    An HD remake of the 2014 pixel art (with the monkey's silver helmet): the same red-brown monkey, bananas, brick floors and
     clouds, drawn as smooth, shaded cartoon art with GDI+. Run it after changing the drawing
     code below, then run the game with --export-artwork to refresh icons and screenshots.
 #>
@@ -19,14 +19,14 @@ using System.IO;
 
 public static class DropMonkeyArtwork
 {
-    static readonly Color Outline = Color.FromArgb(74, 24, 16);
-    static readonly Color Fur = Color.FromArgb(168, 62, 42);
-    static readonly Color FurLight = Color.FromArgb(214, 106, 70);
-    static readonly Color FurDark = Color.FromArgb(118, 38, 26);
-    static readonly Color Skin = Color.FromArgb(255, 218, 176);
-    static readonly Color SkinShade = Color.FromArgb(236, 174, 134);
+    static readonly Color Outline = Color.FromArgb(58, 22, 14);
+    static readonly Color Fur = Color.FromArgb(170, 70, 40);
+    static readonly Color FurLight = Color.FromArgb(222, 120, 72);
+    static readonly Color FurDark = Color.FromArgb(120, 44, 26);
+    static readonly Color Skin = Color.FromArgb(255, 226, 190);
+    static readonly Color SkinShade = Color.FromArgb(240, 178, 136);
     static readonly Color Navy = Color.FromArgb(10, 46, 120);
-    const float Line = 6;
+    const float Line = 4.5f;
 
     static Bitmap Canvas(int w, int h) { return new Bitmap(w, h, PixelFormat.Format32bppArgb); }
 
@@ -58,14 +58,37 @@ public static class DropMonkeyArtwork
         return p;
     }
 
-    // Fills a shape with a top-lit vertical gradient and draws a bold cartoon outline.
+    static GraphicsPath Moved(GraphicsPath path, float dx, float dy)
+    {
+        var copy = (GraphicsPath)path.Clone();
+        using (var m = new Matrix()) { m.Translate(dx, dy); copy.Transform(m); }
+        return copy;
+    }
+
+    // Fills the part of a shape that a shifted copy of it does not cover: a crescent of
+    // shadow (shift up-left) or light (shift down-right) that follows the shape's outline.
+    static void Crescent(Graphics g, GraphicsPath path, float dx, float dy, Color color)
+    {
+        GraphicsState state = g.Save();
+        RectangleF b = path.GetBounds();
+        g.SetClip(path, CombineMode.Intersect);
+        using (var shifted = Moved(path, dx, dy)) g.SetClip(shifted, CombineMode.Exclude);
+        using (var brush = new SolidBrush(color)) g.FillRectangle(brush, b.X - 2, b.Y - 2, b.Width + 4, b.Height + 4);
+        g.Restore(state);
+    }
+
+    // The house style: an outline outside the shape, a top-lit gradient, a soft shadow on the
+    // lower right and a light rim on the upper left.
     static void Blob(Graphics g, GraphicsPath path, Color light, Color dark, float outline = Line)
     {
         RectangleF b = path.GetBounds();
-        using (var pen = new Pen(Outline, outline) { LineJoin = LineJoin.Round })
-            g.DrawPath(pen, path);
+        if (outline > 0)
+            using (var pen = new Pen(Outline, outline * 2) { LineJoin = LineJoin.Round })
+                g.DrawPath(pen, path);
         using (var brush = new LinearGradientBrush(new RectangleF(b.X, b.Y - 1, b.Width + 1, b.Height + 2), light, dark, 90f))
             g.FillPath(brush, path);
+        Crescent(g, path, -b.Width * 0.07f - 1, -b.Height * 0.09f - 1, Color.FromArgb(60, 70, 20, 40));
+        Crescent(g, path, b.Width * 0.06f + 1, b.Height * 0.08f + 1, Color.FromArgb(90, 255, 255, 255));
     }
 
     static void Fill(Graphics g, GraphicsPath path, Color color)
@@ -73,13 +96,17 @@ public static class DropMonkeyArtwork
         using (var brush = new SolidBrush(color)) g.FillPath(brush, path);
     }
 
-    // A limb: a thick rounded stroke with an outline underneath.
+    // A limb: a thick rounded stroke with an outline underneath and a highlight along the top.
     static void Limb(Graphics g, PointF a, PointF b, float width, Color color)
     {
         using (var edge = new Pen(Outline, width + Line * 2) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             g.DrawLine(edge, a, b);
         using (var pen = new Pen(color, width) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             g.DrawLine(pen, a, b);
+        using (var shade = new Pen(Color.FromArgb(70, 70, 20, 30), width * 0.35f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            g.DrawLine(shade, a.X + width * 0.25f, a.Y + width * 0.25f, b.X + width * 0.25f, b.Y + width * 0.25f);
+        using (var shine = new Pen(Color.FromArgb(90, 255, 230, 200), width * 0.25f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            g.DrawLine(shine, a.X - width * 0.22f, a.Y - width * 0.22f, b.X - width * 0.22f, b.Y - width * 0.22f);
     }
 
     static PointF Polar(PointF from, float degrees, float length)
@@ -88,7 +115,7 @@ public static class DropMonkeyArtwork
         return new PointF(from.X + (float)(Math.Sin(r) * length), from.Y + (float)(Math.Cos(r) * length));
     }
 
-    // One monkey frame on a 240x240 canvas, diving head first like the 2014 sprite.
+    // One monkey frame on a 240x240 canvas, diving head first in his silver 2014 helmet.
     // pose: 0-3 arm flap cycle, 4 lean left, 5 lean right, 6 dizzy, 7 blink.
     static void Monkey(Graphics g, int pose)
     {
@@ -103,24 +130,29 @@ public static class DropMonkeyArtwork
         float leftArm = pose == 4 ? arm + 25 : pose == 5 ? arm - 20 : arm;
         float rightArm = pose == 5 ? arm + 25 : pose == 4 ? arm - 20 : arm;
         float kick = pose % 2 == 0 ? 0 : 5;
+        float sway = pose < 4 ? (pose - 1.5f) * 3 : 0;
 
-        // Tail curling up behind.
+        // Tail curling up behind, ending in a little loop.
         using (var tail = new GraphicsPath())
         {
-            tail.AddBezier(140, 72, 176, 64, 150, 18, 186, 14);
-            using (var edge = new Pen(Outline, 12 + Line * 2) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(edge, tail);
-            using (var pen = new Pen(FurDark, 12) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(pen, tail);
+            tail.AddBezier(140, 74, 182, 66, 146 + sway, 26, 184 + sway, 18);
+            tail.AddBezier(184 + sway, 18, 204 + sway, 12, 202 + sway, 36, 188 + sway, 34);
+            using (var edge = new Pen(Outline, 11 + Line * 2) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) g.DrawPath(edge, tail);
+            using (var pen = new Pen(Fur, 11) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) g.DrawPath(pen, tail);
+            using (var hi = new Pen(Color.FromArgb(80, 255, 220, 190), 3) { StartCap = LineCap.Round, EndCap = LineCap.Round }) { using (var m = new Matrix()) { m.Translate(-2, -2); tail.Transform(m); } g.DrawPath(hi, tail); }
         }
 
         // Legs kicking up, with feet.
         Limb(g, new PointF(104, 66), new PointF(86 - kick, 30), 17, Fur);
         Limb(g, new PointF(136, 66), new PointF(154 + kick, 30 + kick), 17, Fur);
-        using (var f = Ellipse(84 - kick, 24, 15, 10)) Blob(g, f, Skin, SkinShade);
-        using (var f = Ellipse(156 + kick, 24 + kick, 15, 10)) Blob(g, f, Skin, SkinShade);
+        using (var f = Ellipse(84 - kick, 24, 16, 11)) Blob(g, f, Skin, SkinShade);
+        using (var f = Ellipse(156 + kick, 24 + kick, 16, 11)) Blob(g, f, Skin, SkinShade);
 
         // Body and belly.
         using (var body = Ellipse(120, 88, 38, 42)) Blob(g, body, FurLight, Fur);
-        using (var belly = Ellipse(120, 92, 22, 28)) Fill(g, belly, Skin);
+        using (var belly = Ellipse(120, 94, 23, 28))
+        using (var brush = new LinearGradientBrush(new RectangleF(96, 66, 48, 58), Skin, SkinShade, 90f))
+            g.FillPath(brush, belly);
 
         // Arms reaching out, flapping.
         PointF ls = new PointF(92, 112), rs = new PointF(148, 112);
@@ -130,48 +162,83 @@ public static class DropMonkeyArtwork
         using (var h = Ellipse(lh.X, lh.Y, 12, 12)) Blob(g, h, Skin, SkinShade);
         using (var h = Ellipse(rh.X, rh.Y, 12, 12)) Blob(g, h, Skin, SkinShade);
 
-        // Ears, head and face.
+        // Ears and head.
         foreach (float x in new[] { 66f, 174f })
         {
-            using (var ear = Ellipse(x, 150, 21, 21)) Blob(g, ear, FurLight, Fur);
-            using (var inner = Ellipse(x, 151, 12, 12)) Fill(g, inner, SkinShade);
+            using (var ear = Ellipse(x, 154, 21, 21)) Blob(g, ear, FurLight, Fur);
+            using (var inner = Ellipse(x, 155, 12, 12))
+            using (var brush = new LinearGradientBrush(new RectangleF(x - 12, 143, 24, 24), SkinShade, Color.FromArgb(214, 140, 110), 90f))
+                g.FillPath(brush, inner);
         }
 
-        using (var head = Ellipse(120, 156, 54, 50)) Blob(g, head, FurLight, Fur);
+        using (var head = Ellipse(120, 158, 54, 50)) Blob(g, head, FurLight, Fur);
+
+        // Face: heart-shaped mask with a soft gradient and a muzzle.
         using (var face = new GraphicsPath(FillMode.Winding))
         {
-            face.AddEllipse(84, 148, 72, 58);
-            face.AddEllipse(82, 120, 42, 44);
-            face.AddEllipse(116, 120, 42, 44);
+            face.AddEllipse(84, 152, 72, 54);
+            face.AddEllipse(82, 124, 42, 44);
+            face.AddEllipse(116, 124, 42, 44);
             using (var region = new Region(face))
-            using (var brush = new LinearGradientBrush(new RectangleF(80, 118, 80, 90), Skin, SkinShade, 90f))
+            using (var brush = new LinearGradientBrush(new RectangleF(80, 122, 80, 86), Skin, SkinShade, 90f))
                 g.FillRegion(brush, region);
+            Crescent(g, face, -4, -5, Color.FromArgb(40, 120, 40, 20));
         }
 
-        using (var blush = Ellipse(92, 178, 11, 7)) Fill(g, blush, Color.FromArgb(120, 255, 110, 120));
-        using (var blush = Ellipse(148, 178, 11, 7)) Fill(g, blush, Color.FromArgb(120, 255, 110, 120));
+        using (var muzzle = Ellipse(120, 186, 22, 15))
+        using (var brush = new LinearGradientBrush(new RectangleF(98, 171, 44, 30), Color.FromArgb(255, 238, 212), SkinShade, 90f))
+            g.FillPath(brush, muzzle);
+        using (var nose = new SolidBrush(Color.FromArgb(150, 80, 40, 30)))
+        {
+            g.FillEllipse(nose, 113, 172, 5, 4);
+            g.FillEllipse(nose, 122, 172, 5, 4);
+        }
+
+        using (var blush = Ellipse(90, 178, 11, 7)) Fill(g, blush, Color.FromArgb(110, 255, 110, 120));
+        using (var blush = Ellipse(150, 178, 11, 7)) Fill(g, blush, Color.FromArgb(110, 255, 110, 120));
+
+        // The silver helmet from 2014: a dome with a red racing stripe and a strap.
+        using (var dome = new GraphicsPath())
+        {
+            dome.AddArc(64, 102, 112, 52, 180, 180);
+            dome.CloseFigure();
+            Blob(g, dome, Color.FromArgb(246, 248, 252), Color.FromArgb(150, 160, 182));
+            GraphicsState s = g.Save();
+            g.SetClip(dome, CombineMode.Intersect);
+            using (var stripe = new LinearGradientBrush(new RectangleF(110, 100, 20, 30), Color.FromArgb(240, 70, 56), Color.FromArgb(180, 30, 30), 90f))
+                g.FillRectangle(stripe, 111, 100, 18, 30);
+            using (var shine = Ellipse(94, 112, 14, 5)) Fill(g, shine, Color.FromArgb(200, 255, 255, 255));
+            g.Restore(s);
+        }
+
+        using (var brim = Rounded(62, 124, 116, 10, 5)) Blob(g, brim, Color.FromArgb(220, 226, 238), Color.FromArgb(130, 140, 164), 3);
+        using (var strap = new Pen(Color.FromArgb(110, 70, 40), 4)) { g.DrawLine(strap, 66, 132, 78, 170); g.DrawLine(strap, 174, 132, 162, 170); }
 
         foreach (float x in new[] { 104f, 136f })
         {
             if (pose == 7)
             {
-                using (var pen = new Pen(Outline, 5) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                    g.DrawArc(pen, x - 12, 136, 24, 14, 20, 140);
+                using (var pen = new Pen(Outline, 4.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawArc(pen, x - 12, 142, 24, 14, 20, 140);
             }
             else if (pose == 6)
             {
-                using (var pen = new Pen(Outline, 5) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                using (var pen = new Pen(Outline, 4.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                 {
-                    g.DrawLine(pen, x - 9, 134, x + 9, 152);
-                    g.DrawLine(pen, x + 9, 134, x - 9, 152);
+                    g.DrawArc(pen, x - 10, 138, 20, 20, 0, 300);
+                    g.DrawArc(pen, x - 5, 143, 10, 10, 60, 270);
                 }
             }
             else
             {
                 float look = pose == 4 ? -4 : pose == 5 ? 4 : 0;
-                using (var eye = Ellipse(x, 143, 14, 16)) { Blob(g, eye, Color.White, Color.FromArgb(226, 232, 240), 4); }
-                using (var pupil = Ellipse(x + look, 148, 8, 9)) Fill(g, pupil, Color.FromArgb(30, 20, 30));
-                using (var shine = Ellipse(x + look + 3, 144, 3, 3)) Fill(g, shine, Color.White);
+                using (var eye = Ellipse(x, 150, 13, 15)) Blob(g, eye, Color.White, Color.FromArgb(222, 230, 242), 3);
+                using (var iris = Ellipse(x + look, 154, 8.5f, 9.5f))
+                using (var brush = new LinearGradientBrush(new RectangleF(x + look - 9, 144, 18, 20), Color.FromArgb(120, 72, 36), Color.FromArgb(50, 26, 14), 90f))
+                    g.FillPath(brush, iris);
+                using (var pupil = Ellipse(x + look, 155, 4.5f, 5)) Fill(g, pupil, Color.FromArgb(20, 10, 14));
+                using (var shine = Ellipse(x + look + 3, 150, 3, 3)) Fill(g, shine, Color.White);
+                using (var shine = Ellipse(x + look - 3, 159, 1.5f, 1.5f)) Fill(g, shine, Color.White);
             }
         }
 
@@ -179,78 +246,107 @@ public static class DropMonkeyArtwork
         if (pose == 6)
         {
             using (var pen = new Pen(Outline, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                g.DrawBezier(pen, 108, 184, 114, 178, 126, 190, 132, 184);
+                g.DrawBezier(pen, 108, 190, 114, 184, 126, 196, 132, 190);
         }
         else
         {
-            using (var mouth = Ellipse(120, 184, 8, 9 + (pose % 2))) Fill(g, mouth, Color.FromArgb(110, 30, 30));
-            using (var tongue = Ellipse(120, 189, 5, 3)) Fill(g, tongue, Color.FromArgb(240, 110, 110));
+            using (var mouth = Ellipse(120, 191, 7, 8 + (pose % 2)))
+            {
+                using (var pen = new Pen(Outline, 3)) g.DrawPath(pen, mouth);
+                Fill(g, mouth, Color.FromArgb(120, 30, 34));
+            }
+            using (var tongue = Ellipse(120, 196, 4.5f, 3)) Fill(g, tongue, Color.FromArgb(244, 120, 120));
         }
 
         g.Restore(state);
     }
 
+    // A plump, ridged banana with a stem; the golden one is shinier and deeper.
     static void Banana(Graphics g, bool golden)
     {
-        Color light = golden ? Color.FromArgb(255, 226, 90) : Color.FromArgb(255, 238, 100);
-        Color dark = golden ? Color.FromArgb(232, 132, 10) : Color.FromArgb(246, 184, 24);
+        Color light = golden ? Color.FromArgb(255, 244, 160) : Color.FromArgb(255, 240, 110);
+        Color dark = golden ? Color.FromArgb(226, 128, 8) : Color.FromArgb(240, 176, 20);
         using (var p = new GraphicsPath())
         {
-            p.AddBezier(18, 40, 30, 108, 100, 118, 112, 54);
-            p.AddBezier(112, 54, 96, 92, 44, 92, 30, 34);
+            p.AddBezier(22, 30, 8, 106, 86, 134, 120, 70);
+            p.AddBezier(120, 70, 88, 86, 46, 64, 40, 24);
             p.CloseFigure();
-            Blob(g, p, light, dark, 5);
+
+            using (var shadow = Moved(p, 4, 6)) Fill(g, shadow, Color.FromArgb(50, 40, 20, 0));
+            Blob(g, p, light, dark, 4);
+
+            GraphicsState s = g.Save();
+            g.SetClip(p, CombineMode.Intersect);
+            using (var ridge = new Pen(Color.FromArgb(70, 170, 100, 0), 2.5f)) g.DrawBezier(ridge, 30, 30, 26, 88, 80, 108, 118, 72);
+            using (var shine = new Pen(Color.FromArgb(golden ? 230 : 190, 255, 255, 235), 6) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                g.DrawBezier(shine, 30, 50, 30, 84, 56, 104, 84, 104);
+            g.Restore(s);
         }
 
-        using (var shine = new Pen(Color.FromArgb(170, 255, 255, 220), 5) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-            g.DrawBezier(shine, 34, 56, 42, 84, 70, 94, 92, 86);
-        using (var tip = Ellipse(23, 34, 7, 8)) Blob(g, tip, Color.FromArgb(120, 80, 30), Color.FromArgb(80, 50, 20), 3);
-        using (var tip = Ellipse(112, 54, 5, 5)) Blob(g, tip, Color.FromArgb(120, 80, 30), Color.FromArgb(80, 50, 20), 3);
+        using (var stem = new Pen(Outline, 14) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(stem, 29, 28, 31, 10);
+        using (var stem = new Pen(golden ? Color.FromArgb(200, 130, 30) : Color.FromArgb(132, 150, 50), 7) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawLine(stem, 29, 28, 31, 10);
+        using (var tip = Ellipse(117, 70, 5, 5)) Blob(g, tip, Color.FromArgb(120, 80, 30), Color.FromArgb(70, 44, 20), 2);
+        if (golden)
+            using (var star = new SolidBrush(Color.White)) g.FillPolygon(star, Star(64, 86, 10, 3.5f));
     }
 
-    // A 160x96 tile of the 2014 brown bricks, with bevels and speckles.
+    // A seamless 160x96 tile of the 2014 brown bricks under a stone ledge with moss,
+    // or the 96x96 rounded end cap of a floor.
     static void Floor(Graphics g, int w, bool edge)
     {
-        var mortar = Color.FromArgb(92, 46, 24);
-        using (var path = edge ? Rounded(-40, 4, w + 36, 88, 18) : Rounded(-20, 4, w + 40, 88, 4))
-        using (var brush = new SolidBrush(mortar))
-            g.FillPath(brush, path);
+        GraphicsPath shape = edge ? Rounded(-40, 2, w + 36, 92, 20) : new GraphicsPath();
+        if (!edge) shape.AddRectangle(new RectangleF(-1, 2, w + 2, 92));
+        using (var mortar = new LinearGradientBrush(new RectangleF(0, 0, w, 96), Color.FromArgb(108, 56, 30), Color.FromArgb(70, 34, 18), 90f))
+            g.FillPath(mortar, shape);
+        GraphicsState s = g.Save();
+        g.SetClip(shape, CombineMode.Intersect);
 
-        GraphicsPath clip = edge ? Rounded(-40, 4, w + 36, 88, 18) : null;
-        if (clip != null) g.SetClip(clip, CombineMode.Replace);
         var random = new Random(edge ? 5 : 3);
         for (int row = 0; row < 2; row++)
         {
             for (int col = -1; col < 3; col++)
             {
-                float x = col * 80 + (row == 1 ? 40 : 0) + 4;
-                float y = 10 + row * 40;
+                float x = col * 80 + (row == 1 ? 40 : 0) + 3;
+                float y = 30 + row * 32;
                 if (x > w) continue;
-                using (var brick = Rounded(x, y, 72, 34, 8))
+                using (var brick = Rounded(x, y, 74, 28, 6))
                 {
-                    int tone = random.Next(-14, 14);
-                    Blob(g, brick, Color.FromArgb(222 + tone / 2, 140 + tone, 72 + tone), Color.FromArgb(170 + tone, 90 + tone, 44), 3);
-                    using (var hi = new Pen(Color.FromArgb(120, 255, 220, 170), 3)) g.DrawLine(hi, x + 8, y + 5, x + 64, y + 5);
-                    for (int s = 0; s < 4; s++)
-                        using (var dot = Ellipse(x + 10 + random.Next(52), y + 12 + random.Next(16), 2, 2)) Fill(g, dot, Color.FromArgb(70, 80, 30, 10));
+                    int tone = random.Next(-16, 16);
+                    Blob(g, brick, Color.FromArgb(232 + tone / 3, 142 + tone, 76 + tone), Color.FromArgb(176 + tone, 88 + tone, 42), 0);
+                    for (int d = 0; d < 5; d++)
+                        using (var dot = Ellipse(x + 8 + random.Next(58), y + 8 + random.Next(14), 1.6f, 1.6f)) Fill(g, dot, Color.FromArgb(60, 90, 30, 10));
                 }
             }
         }
 
-        g.ResetClip();
-        using (var top = new Pen(Color.FromArgb(150, 255, 230, 190), 4)) g.DrawLine(top, 0, 6, edge ? w - 22 : w, 6);
-        if (edge)
+        // Stone ledge along the top, with a highlight and a shadow underneath.
+        using (var shadow = new SolidBrush(Color.FromArgb(90, 40, 16, 6))) g.FillRectangle(shadow, -2, 26, w + 4, 6);
+        using (var ledge = new LinearGradientBrush(new RectangleF(0, 2, w, 26), Color.FromArgb(236, 226, 206), Color.FromArgb(170, 156, 136), 90f))
+            g.FillRectangle(ledge, -2, 2, w + 4, 24);
+        using (var hi = new SolidBrush(Color.FromArgb(200, 255, 255, 250))) g.FillRectangle(hi, -2, 4, w + 4, 3);
+        using (var seam = new Pen(Color.FromArgb(90, 110, 96, 80), 2))
+            for (float x = edge ? 30 : 60; x < w; x += 80) g.DrawLine(seam, x, 8, x, 24);
+        for (float x = 6; x < w; x += 23)
         {
-            using (var cap = Rounded(-40, 4, w + 36, 88, 18))
-            using (var pen = new Pen(Outline, 4))
-            {
-                g.SetClip(new RectangleF(w - 30, 0, 30, 96));
-                g.DrawPath(pen, cap);
-                g.ResetClip();
-            }
+            float r = 4 + (float)random.NextDouble() * 4;
+            using (var moss = Ellipse(x + random.Next(8), 4, r * 1.6f, r))
+            using (var brush = new LinearGradientBrush(new RectangleF(x - 8, -4, 30, 18), Color.FromArgb(150, 210, 80), Color.FromArgb(70, 140, 40), 90f))
+                g.FillPath(brush, moss);
         }
+
+        using (var bottom = new SolidBrush(Color.FromArgb(70, 30, 10, 0))) g.FillRectangle(bottom, -2, 86, w + 4, 10);
+        g.Restore(s);
+
+        using (var pen = new Pen(Outline, 3.5f))
+        {
+            if (edge) g.DrawPath(pen, shape);
+            else { g.DrawLine(pen, -2, 2, w + 2, 2); g.DrawLine(pen, -2, 94, w + 2, 94); }
+        }
+
+        shape.Dispose();
     }
 
+    // A soft, puffy cloud: white tops, blue-grey bellies and a feathered edge.
     static void Cloud(Graphics g, float[][] puffs, int w, int h)
     {
         using (var path = new GraphicsPath(FillMode.Winding))
@@ -259,13 +355,35 @@ public static class DropMonkeyArtwork
             path.AddRectangle(new RectangleF(puffs[0][0], h * 0.55f, puffs[puffs.Length - 1][0] - puffs[0][0], h * 0.3f));
             using (var region = new Region(path))
             {
-                using (var shadow = new LinearGradientBrush(new RectangleF(0, 0, w, h), Color.White, Color.FromArgb(196, 218, 246), 90f))
+                for (int i = 4; i >= 1; i--)
+                    using (var pen = new Pen(Color.FromArgb(22, 255, 255, 255), i * 4) { LineJoin = LineJoin.Round }) g.DrawPath(pen, path);
+                using (var shadow = new LinearGradientBrush(new RectangleF(0, 0, w, h), Color.White, Color.FromArgb(178, 202, 238), 90f))
                     g.FillRegion(shadow, region);
                 g.SetClip(region, CombineMode.Replace);
-                using (var glow = new SolidBrush(Color.FromArgb(150, 255, 255, 255)))
-                    foreach (float[] p in puffs) g.FillEllipse(glow, p[0] - p[2] * 0.7f - 4, p[1] - p[2] * 0.75f - 6, p[2] * 1.2f, p[2] * 1.1f);
+                foreach (float[] p in puffs)
+                {
+                    using (var glow = Ellipse(p[0] - p[2] * 0.25f, p[1] - p[2] * 0.3f, p[2] * 0.9f, p[2] * 0.85f))
+                    using (var brush = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(235, 255, 255, 255), SurroundColors = new[] { Color.FromArgb(0, 255, 255, 255) } })
+                        g.FillPath(brush, glow);
+                }
+                using (var belly = new LinearGradientBrush(new RectangleF(0, h * 0.6f, w, h * 0.4f), Color.FromArgb(0, 150, 176, 226), Color.FromArgb(90, 150, 176, 226), 90f))
+                    g.FillRectangle(belly, 0, h * 0.6f, w, h * 0.4f);
                 g.ResetClip();
             }
+        }
+    }
+
+    // A warm sun with a soft corona, 256x256.
+    static void Sun(Graphics g)
+    {
+        using (var corona = Ellipse(128, 128, 126, 126))
+        using (var brush = new PathGradientBrush(corona) { CenterColor = Color.FromArgb(150, 255, 244, 200), SurroundColors = new[] { Color.FromArgb(0, 255, 230, 170) } })
+            g.FillPath(brush, corona);
+        using (var disc = Ellipse(128, 128, 58, 58))
+        {
+            using (var rim = new Pen(Color.FromArgb(120, 255, 255, 230), 8)) g.DrawPath(rim, disc);
+            using (var brush = new PathGradientBrush(disc) { CenterPoint = new PointF(116, 114), CenterColor = Color.FromArgb(255, 255, 252, 236), SurroundColors = new[] { Color.FromArgb(255, 255, 206, 110) } })
+                g.FillPath(brush, disc);
         }
     }
 
@@ -377,14 +495,15 @@ public static class DropMonkeyArtwork
         Save(dir, "bananaGold", 130, 130, g => Banana(g, true));
         Save(dir, "floor", 160, 96, g => Floor(g, 160, false));
         Save(dir, "floorEdge", 96, 96, g => Floor(g, 96, true));
-        Save(dir, "cloudLarge", 380, 170, g => Cloud(g, new[] { new[] { 70f, 112, 48 }, new[] { 140f, 78, 62 }, new[] { 222f, 64, 70 }, new[] { 300f, 104, 52 } }, 380, 170));
-        Save(dir, "cloudSmall", 240, 120, g => Cloud(g, new[] { new[] { 56f, 78, 36 }, new[] { 116f, 52, 46 }, new[] { 180f, 78, 36 } }, 240, 120));
+        Save(dir, "cloudLarge", 380, 170, g => Cloud(g, new[] { new[] { 70f, 112, 44 }, new[] { 140f, 86, 56 }, new[] { 222f, 78, 60 }, new[] { 304f, 108, 46 } }, 380, 170));
+        Save(dir, "cloudSmall", 240, 120, g => Cloud(g, new[] { new[] { 56f, 80, 32 }, new[] { 116f, 60, 42 }, new[] { 182f, 80, 32 } }, 240, 120));
         Save(dir, "button", 96, 96, g => NineSlice(g, false));
         Save(dir, "panel", 96, 96, g => NineSlice(g, true));
         Save(dir, "iconPlay", 128, 128, g => Icon(g, "play"));
         Save(dir, "iconTrophy", 128, 128, g => Icon(g, "trophy"));
         Save(dir, "iconSound", 128, 128, g => Icon(g, "sound"));
         Save(dir, "iconMute", 128, 128, g => Icon(g, "mute"));
+        Save(dir, "sun", 256, 256, Sun);
         Save(dir, "sparkle", 64, 64, Sparkle);
         Save(dir, "hand", 144, 160, Hand);
     }

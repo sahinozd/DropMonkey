@@ -632,7 +632,7 @@ public sealed class Game1 : Game
         {
             for (int i = _trail.Length - 1; i > 0; i--)
             {
-                _sb.Draw(_art.Monkey, _trail[i] - new Vector2(0, i * 18), new Rectangle(0, 0, 240, 240), Color.White * (0.2f / i), 0, new Vector2(120), 0.67f, SpriteEffects.None, 0);
+                _sb.Draw(_art.Monkey, _trail[i] - new Vector2(0, i * 18), new Rectangle(0, 0, 240, 240), Color.White * (0.1f / i), 0, new Vector2(120), 0.67f, SpriteEffects.None, 0);
             }
         }
 

@@ -64,6 +64,7 @@ public sealed class Art
         IconMute = Load("iconMute");
         SparkleTexture = Load("sparkle");
         HandTexture = Load("hand");
+        Sun = Load("sun");
         Font = content.Load<SpriteFont>("Font/Font");
         Big = content.Load<SpriteFont>("Font/Big");
     }
@@ -87,6 +88,7 @@ public sealed class Art
     public Texture2D IconMute { get; }
     public Texture2D SparkleTexture { get; }
     public Texture2D HandTexture { get; }
+    public Texture2D Sun { get; }
     public SpriteFont Font { get; }
     public SpriteFont Big { get; }
 

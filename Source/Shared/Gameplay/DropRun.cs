@@ -45,7 +45,7 @@ public sealed class DropRun
     public const float HitHalfHeight = 40;
     public const float FloorThickness = 67;
     public const float FloorSpacing = 540;
-    public const float BaseSpeed = 480;
+    public const float BaseSpeed = 360;
     public const float MaxSpeed = 1200;
     public const int MaxComboBonus = 5;
 
@@ -75,7 +75,7 @@ public sealed class DropRun
     public float Elapsed { get; private set; }
 
     /// <summary>Fall speed in virtual pixels per second; it grows with every floor passed.</summary>
-    public float Speed => Math.Min(MaxSpeed, BaseSpeed + (FloorsPassed * 16));
+    public float Speed => Math.Min(MaxSpeed, BaseSpeed + (FloorsPassed * 18));
 
     /// <summary>How deep the run is, from 0 at the start to 1 at maximum speed.</summary>
     public float Depth => (Speed - BaseSpeed) / (MaxSpeed - BaseSpeed);
@@ -83,7 +83,7 @@ public sealed class DropRun
     /// <summary>The gap width for the next floor: it narrows as the run goes on.</summary>
     /// <param name="floorsPassed">Floors passed so far.</param>
     /// <returns>Gap width in virtual pixels.</returns>
-    public static float GapWidthFor(int floorsPassed) => Math.Max(150, 280 - (floorsPassed * 3.5f));
+    public static float GapWidthFor(int floorsPassed) => Math.Max(150, 330 - (floorsPassed * 4));
 
     /// <summary>Advances the run.</summary>
     /// <param name="dt">Seconds since the last update.</param>
@@ -183,9 +183,16 @@ public sealed class DropRun
     {
         int index = Floors.Count + FloorsPassed;
         float width = GapWidthFor(FloorsPassed + Floors.Count(f => !f.Passed));
-        float amplitude = index >= 12 && _random.NextDouble() < Math.Min(0.6, 0.15 + (index * 0.01)) ? 60 + (_random.NextSingle() * 70) : 0;
+        float amplitude = index >= 15 && _random.NextDouble() < Math.Min(0.6, 0.15 + (index * 0.01)) ? 60 + (_random.NextSingle() * 70) : 0;
         float margin = (width / 2) + amplitude + 10;
         float center = margin + (_random.NextSingle() * (Width - (2 * margin)));
+        if (index < 4)
+        {
+            // Warm-up: the first gaps stay within easy reach of the previous one.
+            float previous = Floors.Count > 0 ? Floors[^1].BaseCenter : Width / 2;
+            center = Math.Clamp(center, previous - 160, previous + 160);
+        }
+
         Floors.Add(new Floor
         {
             Y = y,
