@@ -7,60 +7,54 @@ using Microsoft.Xna.Framework.Graphics;
 namespace DropMonkey.Graphics;
 
 /// <summary>
-/// All game art is drawn from a few generated shapes (circle, glow, gradient, rounded panel),
-/// so it stays sharp at any resolution and needs no image assets.
+/// The 2014 pixel art (monkey, banana, brick floors, clouds), remastered: drawn crisp at any size,
+/// with animation, pixel particles and the original's chunky framed buttons and lettering.
 /// </summary>
 public sealed class Art
 {
-    private const int CircleSize = 128;
-    private const int PanelRadius = 32;
+    public static readonly Color Sky = new(40, 122, 232);
+    public static readonly Color Navy = new(8, 42, 112);
+    public static readonly Color Shadow = new(36, 36, 48);
+    public static readonly Color Title = new(10, 48, 128);
+    public static readonly Color Lime = new(126, 231, 44);
+    public static readonly Color Red = new(236, 24, 24);
+    public static readonly Color Yellow = new(255, 214, 40);
+    public static readonly Color Gold = new(255, 168, 20);
+    public static readonly Color Paper = new(250, 252, 255);
+    public static readonly Color PaperShade = new(222, 230, 242);
 
-    public static readonly Color Fur = new(122, 74, 42);
-    public static readonly Color FurDark = new(88, 50, 26);
-    public static readonly Color Skin = new(244, 205, 156);
-    public static readonly Color BananaYellow = new(255, 214, 64);
-    public static readonly Color Gold = new(255, 170, 30);
-    public static readonly Color Ink = new(34, 24, 40);
-
-    /// <summary>Creates the generated textures and loads the fonts.</summary>
+    /// <summary>Creates the helper textures and loads the original sprites.</summary>
     /// <param name="device">Graphics device to create textures on.</param>
-    /// <param name="content">Content manager that holds the fonts.</param>
+    /// <param name="content">Content manager that holds the sprites.</param>
     public Art(GraphicsDevice device, ContentManager content)
     {
-        Pixel = Make(device, 1, 1, (_, _) => 1);
-        float r = CircleSize / 2f;
-        Circle = Make(device, CircleSize, CircleSize, (x, y) => Math.Clamp(r - Dist(x, y, r, r) + 0.5f, 0, 1));
-        Glow = Make(device, CircleSize, CircleSize, (x, y) => MathF.Pow(Math.Clamp(1 - (Dist(x, y, r, r) / r), 0, 1), 2));
-        Gradient = Make(device, 1, 256, (_, y) => y / 255f);
-        int p = (PanelRadius * 2) + 2;
-        Panel = Make(device, p, p, (x, y) =>
-        {
-            float cx = Math.Clamp(x + 0.5f, PanelRadius, p - PanelRadius);
-            float cy = Math.Clamp(y + 0.5f, PanelRadius, p - PanelRadius);
-            return Math.Clamp(PanelRadius - MathF.Sqrt(((x + 0.5f - cx) * (x + 0.5f - cx)) + ((y + 0.5f - cy) * (y + 0.5f - cy))) + 0.5f, 0, 1);
-        });
-        Font = content.Load<SpriteFont>("Font/Font");
-        Big = content.Load<SpriteFont>("Font/FontBig");
+        Pixel = new Texture2D(device, 1, 1);
+        Pixel.SetData([Color.White]);
+        Gradient = new Texture2D(device, 1, 256);
+        Gradient.SetData(Enumerable.Range(0, 256).Select(i => Color.White * (i / 255f)).ToArray());
+        Texture2D Load(string name) => content.Load<Texture2D>("Sprites/" + name);
+        Monkey = Load("monkey");
+        MonkeyLeft = Load("monkeyLeft");
+        MonkeyRight = Load("monkeyRight");
+        Banana = Load("banana");
+        Floor = Load("floor");
+        FloorEdge = Load("floorEdge");
+        CloudLarge = Load("cloudLarge");
+        CloudSmall = Load("cloudSmall");
+        Instructions = Load("instructions");
     }
 
     public Texture2D Pixel { get; }
-    public Texture2D Circle { get; }
-    public Texture2D Glow { get; }
     public Texture2D Gradient { get; }
-    public Texture2D Panel { get; }
-    public SpriteFont Font { get; }
-    public SpriteFont Big { get; }
-
-    /// <summary>Draws a filled, optionally rotated ellipse.</summary>
-    public void Ellipse(SpriteBatch sb, Vector2 center, Vector2 radii, Color color, float rotation = 0) =>
-        sb.Draw(Circle, center, null, color, rotation, new Vector2(CircleSize / 2f), radii * 2 / CircleSize, SpriteEffects.None, 0);
-
-    /// <summary>Draws a filled circle.</summary>
-    public void Disc(SpriteBatch sb, Vector2 center, float radius, Color color) => Ellipse(sb, center, new Vector2(radius), color);
-
-    /// <summary>Draws a soft radial glow.</summary>
-    public void Halo(SpriteBatch sb, Vector2 center, float radius, Color color) =>
-        sb.Draw(Glow, center, null, color, 0, new Vector2(CircleSize / 2f), radius * 2 / CircleSize, SpriteEffects.None, 0);
+    public Texture2D Monkey { get; }
+    public Texture2D MonkeyLeft { get; }
+    public Texture2D MonkeyRight { get; }
+    public Texture2D Banana { get; }
+    public Texture2D Floor { get; }
+    public Texture2D FloorEdge { get; }
+    public Texture2D CloudLarge { get; }
+    public Texture2D CloudSmall { get; }
+    public Texture2D Instructions { get; }
 
     /// <summary>Draws a filled rectangle.</summary>
     public void Rect(SpriteBatch sb, float x, float y, float w, float h, Color color) =>
@@ -73,221 +67,184 @@ public sealed class Art
         sb.Draw(Pixel, a, null, color, MathF.Atan2(d.Y, d.X), new Vector2(0, 0.5f), new Vector2(d.Length(), thickness), SpriteEffects.None, 0);
     }
 
-    /// <summary>Fills the area with a vertical gradient between two colors.</summary>
+    /// <summary>Fills an area with a vertical gradient between two colors.</summary>
     public void VerticalGradient(SpriteBatch sb, Rectangle area, Color top, Color bottom)
     {
         sb.Draw(Pixel, area, top);
         sb.Draw(Gradient, area, bottom);
     }
 
-    /// <summary>Draws a rounded rectangle as a nine-slice of the generated panel texture.</summary>
-    public void RoundedRect(SpriteBatch sb, Rectangle r, Color color, int radius = 24)
+    /// <summary>Draws pixel text centered on a point, with the original's hard drop shadow.</summary>
+    public void Text(SpriteBatch sb, string text, Vector2 center, float px, Color color, bool shadow = true) =>
+        PixelFont.Draw(sb, Pixel, text, center, px, color, shadow ? Shadow * (color.A / 255f) : null);
+
+    /// <summary>A four-pointed pixel sparkle.</summary>
+    public void Sparkle(SpriteBatch sb, Vector2 at, float size, Color color)
     {
-        radius = Math.Min(radius, Math.Min(r.Width, r.Height) / 2);
-        int s = PanelRadius;
-        int[] sx = [0, s, s + 2];
-        int[] sw = [s, 2, s];
-        int[] dx = [r.X, r.X + radius, r.Right - radius];
-        int[] dw = [radius, r.Width - (2 * radius), radius];
-        int[] dy = [r.Y, r.Y + radius, r.Bottom - radius];
-        int[] dh = [radius, r.Height - (2 * radius), radius];
-        for (int i = 0; i < 3; i++)
-        {
-            for (int j = 0; j < 3; j++)
-            {
-                sb.Draw(Panel, new Rectangle(dx[i], dy[j], dw[i], dh[j]), new Rectangle(sx[i], sx[j], sw[i], sw[j]), color);
-            }
-        }
+        float u = Math.Max(2, size / 3);
+        Rect(sb, at.X - (u / 2), at.Y - size, u, size * 2, color);
+        Rect(sb, at.X - size, at.Y - (u / 2), size * 2, u, color);
     }
 
-    /// <summary>Draws text centered on a point, with a soft outline and drop shadow.</summary>
-    public void Text(SpriteBatch sb, SpriteFont font, string text, Vector2 center, Color color, float scale = 1, float outline = 3)
+    /// <summary>A notched pixel frame like the 2014 buttons: navy border, two-tone fill.</summary>
+    public void Frame(SpriteBatch sb, Rectangle r, Color top, Color bottom, int u = 6)
     {
-        Vector2 origin = font.MeasureString(text) / 2;
-        Color edge = Ink * (color.A / 255f);
-        sb.DrawString(font, text, center + new Vector2(0, outline * 2), edge * 0.35f, 0, origin, scale, SpriteEffects.None, 0);
-        if (outline > 0)
-        {
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * MathF.Tau / 8;
-                sb.DrawString(font, text, center + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * outline), edge, 0, origin, scale, SpriteEffects.None, 0);
-            }
-        }
-
-        sb.DrawString(font, text, center, color, 0, origin, scale, SpriteEffects.None, 0);
+        Notched(sb, r, Navy, u);
+        var inner = new Rectangle(r.X + u, r.Y + u, r.Width - (2 * u), r.Height - (2 * u));
+        Notched(sb, inner, bottom, u);
+        Notched(sb, new Rectangle(inner.X, inner.Y, inner.Width, inner.Height / 2), top, u, roundBottom: false);
+        Rect(sb, inner.X + u, inner.Y + (u / 2), inner.Width - (2 * u), u / 2, Color.White * 0.9f);
     }
 
-    /// <summary>Draws the monkey diving head first.</summary>
-    /// <param name="sb">Sprite batch to draw into.</param>
-    /// <param name="pos">Center of the monkey.</param>
-    /// <param name="scale">1 is gameplay size.</param>
-    /// <param name="tilt">Rotation in radians, from sideways movement.</param>
-    /// <param name="time">Animation time in seconds.</param>
-    /// <param name="dazed">Shows crossed-out eyes after a crash.</param>
-    public void Monkey(SpriteBatch sb, Vector2 pos, float scale, float tilt, float time, bool dazed = false)
+    /// <summary>The 2014 score panel: notched navy frame with a steel-to-white gradient.</summary>
+    public void Panel(SpriteBatch sb, Rectangle r, int u = 6)
     {
-        float cos = MathF.Cos(tilt), sin = MathF.Sin(tilt);
-        Vector2 P(float x, float y) => pos + (new Vector2((x * cos) - (y * sin), (x * sin) + (y * cos)) * scale);
-        void E(float x, float y, float rx, float ry, Color c) => Ellipse(sb, P(x, y), new Vector2(rx, ry) * scale, c, tilt);
+        Notched(sb, new Rectangle(r.X + u, r.Y + (2 * u), r.Width, r.Height), Color.Black * 0.25f, u);
+        Notched(sb, r, Navy, u);
+        var inner = new Rectangle(r.X + u, r.Y + u, r.Width - (2 * u), r.Height - (2 * u));
+        Notched(sb, inner, Paper, u);
+        sb.Draw(Gradient, new Rectangle(inner.X + u, inner.Y, inner.Width - (2 * u), inner.Height), null, new Color(110, 140, 190) * 0.9f, 0, Vector2.Zero, SpriteEffects.FlipVertically, 0);
+    }
 
-        // Tail curling up behind the monkey.
-        for (int i = 0; i < 14; i++)
+    /// <summary>A pressable pixel button with a text label or a drawn icon.</summary>
+    public void Button(SpriteBatch sb, Rectangle r, string label, bool pressed, Action<Vector2>? icon = null, float px = 7)
+    {
+        Notched(sb, new Rectangle(r.X, r.Y + 10, r.Width, r.Height), Color.Black * 0.3f, 6);
+        if (pressed)
         {
-            float t = i / 13f;
-            float wave = MathF.Sin((t * 5) + (time * 7)) * 14 * t;
-            E(18 + (t * 26) + wave, -58 - (t * 60) + (MathF.Cos(t * 4) * 6), 7 - (t * 2), 7 - (t * 2), FurDark);
+            r.Offset(0, 6);
         }
 
-        // Legs kicking above the body.
-        float kick = MathF.Sin(time * 11) * 6;
-        for (int side = -1; side <= 1; side += 2)
+        Frame(sb, r, Paper, PaperShade);
+        if (icon != null)
         {
-            float k = kick * side;
-            for (int i = 0; i < 4; i++)
-            {
-                E(side * (16 + (i * 4)), -46 - (i * 11) + (k * i / 3), 9, 9, Fur);
-            }
-
-            E(side * 34, -92 + k, 13, 9, Skin);
-        }
-
-        // Body and belly.
-        E(0, -18, 36, 42, Fur);
-        E(0, -14, 23, 29, Skin);
-
-        // Arms reaching out, flapping.
-        float flap = MathF.Sin(time * 13) * 0.35f;
-        for (int side = -1; side <= 1; side += 2)
-        {
-            float a = 1.05f + (flap * side);
-            for (int i = 0; i < 5; i++)
-            {
-                float d = 14 + (i * 12);
-                E(side * (28 + (MathF.Sin(a) * d)), -4 + (MathF.Cos(a) * d * 0.8f), 9, 9, Fur);
-            }
-
-            E(side * (28 + (MathF.Sin(a) * 66)), -4 + (MathF.Cos(a) * 53), 12, 12, Skin);
-        }
-
-        // Head, ears and face.
-        for (int side = -1; side <= 1; side += 2)
-        {
-            E(side * 42, 34, 17, 17, Fur);
-            E(side * 42, 34, 10, 10, Skin * 0.9f);
-        }
-
-        E(0, 40, 42, 40, Fur);
-        E(0, 52, 31, 24, Skin);
-        E(-14, 34, 17, 17, Skin);
-        E(14, 34, 17, 17, Skin);
-        E(-21, 56, 8, 5, new Color(255, 130, 130) * 0.45f);
-        E(21, 56, 8, 5, new Color(255, 130, 130) * 0.45f);
-        if (dazed)
-        {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector2 c = P(side * 13, 36);
-                float l = 9 * scale;
-                Line(sb, c - (new Vector2(l, l) * 0.7f), c + (new Vector2(l, l) * 0.7f), 4 * scale, Ink);
-                Line(sb, c + (new Vector2(-l, l) * 0.7f), c + (new Vector2(l, -l) * 0.7f), 4 * scale, Ink);
-            }
-
-            E(0, 62, 9, 4, Ink);
+            icon(r.Center.ToVector2());
         }
         else
         {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                E(side * 13, 36, 10, 11, Color.White);
-                E(side * 12, 40, 6, 6.5f, Ink);
-                E(side * 10, 37, 2, 2, Color.White);
-            }
-
-            E(0, 62, 6, 7 + (MathF.Sin(time * 5) * 1.5f), Ink);
+            Text(sb, label, r.Center.ToVector2() + new Vector2(0, 2), px, Navy, false);
         }
     }
 
-    /// <summary>Draws a banana with a soft glow.</summary>
-    public void Banana(SpriteBatch sb, Vector2 pos, float time, bool golden, float scale = 1)
+    /// <summary>The play triangle from the 2014 menu.</summary>
+    public void PlayIcon(SpriteBatch sb, Vector2 c)
     {
-        Color body = golden ? Gold : BananaYellow;
-        float bob = MathF.Sin(time * 3 + pos.X) * 0.18f;
-        Halo(sb, pos, 58 * scale, (golden ? Gold : BananaYellow) * (golden ? 0.55f : 0.3f));
-        for (int i = 0; i <= 12; i++)
+        for (int i = 0; i < 12; i++)
         {
-            float t = (i / 12f) - 0.5f;
-            float angle = (t * 2.2f) + bob;
-            float thick = 11 * (1 - (MathF.Abs(t) * 1.3f)) * scale;
-            Vector2 p = pos + (new Vector2(MathF.Sin(angle) * 30, -MathF.Cos(angle) * 22 + 14) * scale);
-            Disc(sb, p + new Vector2(0, 2 * scale), thick, new Color(200, 140, 20));
-            Disc(sb, p, thick, body);
-        }
-
-        Disc(sb, pos + (new Vector2(MathF.Sin(-1.1f + bob) * 30, -MathF.Cos(-1.1f + bob) * 22 + 14) * scale), 4 * scale, FurDark);
-        Disc(sb, pos + (new Vector2(MathF.Sin(1.1f + bob) * 30, -MathF.Cos(1.1f + bob) * 22 + 14) * scale), 3 * scale, FurDark);
-        if (golden)
-        {
-            float twinkle = 0.5f + (0.5f * MathF.Sin(time * 8));
-            Line(sb, pos + new Vector2(-28, -26) * scale, pos + new Vector2(-12, -26) * scale, 3, Color.White * twinkle);
-            Line(sb, pos + new Vector2(-20, -34) * scale, pos + new Vector2(-20, -18) * scale, 3, Color.White * twinkle);
+            float h = 72 - (i * 6);
+            Rect(sb, c.X - 22 + (i * 5), c.Y - (h / 2), 5, h, Navy);
         }
     }
 
-    /// <summary>Draws a floor: two leafy ledges either side of its gap.</summary>
-    public void Floor(SpriteBatch sb, Floor floor, float time)
+    /// <summary>The 1-2-3 podium from the 2014 menu.</summary>
+    public void PodiumIcon(SpriteBatch sb, Vector2 c)
     {
-        Color baseColor = floor.Moves ? new Color(204, 110, 60) : new Color(52, 140, 72);
-        Color top = floor.Moves ? new Color(255, 170, 90) : new Color(120, 206, 92);
-        Ledge(sb, -40, floor.GapLeft, floor.Y, baseColor, top, time, floor.GapWidth);
-        Ledge(sb, floor.GapRight, DropRun.Width + 40, floor.Y, baseColor, top, time, floor.GapWidth + 7);
-        Halo(sb, new Vector2(floor.GapLeft, floor.Y + 22), 30, Color.White * 0.25f);
-        Halo(sb, new Vector2(floor.GapRight, floor.Y + 22), 30, Color.White * 0.25f);
+        Rect(sb, c.X - 25, c.Y - 40, 50, 76, Navy);
+        Rect(sb, c.X - 75, c.Y - 5, 52, 41, Navy);
+        Rect(sb, c.X + 23, c.Y + 5, 52, 31, Navy);
+        PixelFont.Draw(sb, Pixel, "1", c + new Vector2(0, -24), 3, Color.White);
+        PixelFont.Draw(sb, Pixel, "2", c + new Vector2(-49, 14), 3, Color.White);
+        PixelFont.Draw(sb, Pixel, "3", c + new Vector2(49, 20), 3, Color.White);
     }
 
-    private void Ledge(SpriteBatch sb, float x0, float x1, float y, Color body, Color top, float time, float seed)
+    /// <summary>The speaker from the 2014 menu, with sound waves or a cross.</summary>
+    public void SpeakerIcon(SpriteBatch sb, Vector2 c, bool on, float time)
     {
-        if (x1 - x0 < 4)
+        Rect(sb, c.X - 50, c.Y - 18, 26, 36, Navy);
+        for (int i = 0; i < 6; i++)
         {
+            Rect(sb, c.X - 24 + (i * 5), c.Y - 18 - (i * 6), 5, 36 + (i * 12), Navy);
+        }
+
+        if (!on)
+        {
+            Line(sb, c + new Vector2(18, -22), c + new Vector2(58, 22), 9, Red);
+            Line(sb, c + new Vector2(18, 22), c + new Vector2(58, -22), 9, Red);
             return;
         }
 
-        float h = DropRun.FloorThickness;
-        RoundedRect(sb, new Rectangle((int)x0, (int)y + 10, (int)(x1 - x0), (int)h), Color.Black * 0.18f, 20);
-        RoundedRect(sb, new Rectangle((int)x0, (int)y, (int)(x1 - x0), (int)h), Color.Lerp(body, Color.Black, 0.25f), 20);
-        RoundedRect(sb, new Rectangle((int)x0, (int)y, (int)(x1 - x0), (int)h - 8), body, 20);
-        RoundedRect(sb, new Rectangle((int)x0 + 6, (int)y + 4, (int)(x1 - x0) - 12, 10), top * 0.9f, 5);
-        for (float x = x0 + 18; x < x1 - 12; x += 34)
+        for (int w = 0; w < 3; w++)
         {
-            float n = Hash(x + seed);
-            Disc(sb, new Vector2(x, y + 2), 11 + (n * 6), top);
-            if (n > 0.72f)
+            float pulse = 0.55f + (0.45f * MathF.Sin((time * 6) - w));
+            float x = c.X + 16 + (w * 15);
+            float h = 18 + (w * 18);
+            Rect(sb, x, c.Y - h, 6, h * 2, Navy * pulse);
+        }
+    }
+
+    /// <summary>Draws the monkey sprite, leaning with its movement, squashing as it wobbles.</summary>
+    /// <param name="sb">Sprite batch to draw into.</param>
+    /// <param name="pos">Center of the monkey.</param>
+    /// <param name="velocity">Sideways speed, picks the leaning sprite.</param>
+    /// <param name="time">Animation time in seconds.</param>
+    /// <param name="scale">Size relative to the 2014 sprite.</param>
+    /// <param name="spin">Rotation, used when it tumbles after a crash.</param>
+    public void MonkeySprite(SpriteBatch sb, Vector2 pos, float velocity, float time, float scale = 1.2f, float spin = 0)
+    {
+        Texture2D t = velocity < -80 ? MonkeyLeft : velocity > 80 ? MonkeyRight : Monkey;
+        float wobble = MathF.Sin(time * 14) * 0.05f;
+        var s = new Vector2(scale * (1 + wobble), scale * (1 - wobble));
+        sb.Draw(t, pos, null, Color.White, spin, new Vector2(t.Width, t.Height) / 2, s, SpriteEffects.None, 0);
+    }
+
+    /// <summary>Draws a bobbing banana; golden ones are tinted and sparkle.</summary>
+    public void BananaSprite(SpriteBatch sb, Vector2 pos, float time, bool golden, float scale = 1.15f)
+    {
+        float bob = MathF.Sin((time * 4) + pos.X) * 5;
+        float pulse = 1 + (MathF.Sin((time * 6) + pos.X) * 0.06f);
+        Vector2 at = pos + new Vector2(0, bob);
+        sb.Draw(Banana, at, null, golden ? new Color(255, 190, 60) : Color.White, MathF.Sin((time * 3) + pos.X) * 0.15f,
+            new Vector2(Banana.Width, Banana.Height) / 2, scale * pulse, SpriteEffects.None, 0);
+        if (golden)
+        {
+            for (int i = 0; i < 3; i++)
             {
-                float sway = MathF.Sin(time * 2 + x) * 4;
-                Line(sb, new Vector2(x, y + h - 6), new Vector2(x + sway, y + h + 18 + (n * 26)), 4, Color.Lerp(body, Color.Black, 0.35f));
-                Disc(sb, new Vector2(x + sway, y + h + 18 + (n * 26)), 6, top);
+                float a = (time * 3) + (i * MathF.Tau / 3);
+                float twinkle = 0.5f + (0.5f * MathF.Sin((time * 9) + i));
+                Sparkle(sb, at + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * 46), 7 * twinkle + 3, Color.White * twinkle);
             }
         }
     }
 
-    private static float Hash(float v) => MathF.Abs(MathF.Sin(v * 12.9898f) * 43758.547f) % 1;
-
-    private static float Dist(int x, int y, float cx, float cy) =>
-        MathF.Sqrt(((x + 0.5f - cx) * (x + 0.5f - cx)) + ((y + 0.5f - cy) * (y + 0.5f - cy)));
-
-    private static Texture2D Make(GraphicsDevice device, int w, int h, Func<int, int, float> alpha)
+    /// <summary>Draws a floor of the 2014 brick tiles, with the gap edges marked.</summary>
+    public void FloorSprite(SpriteBatch sb, Floor floor, float time)
     {
-        var data = new Color[w * h];
-        for (int y = 0; y < h; y++)
+        Color tint = floor.Moves ? new Color(255, 196, 170) : Color.White;
+        Bricks(sb, floor.GapLeft, floor.Y, -1, tint);
+        Bricks(sb, floor.GapRight, floor.Y, 1, tint);
+        float blink = 0.5f + (0.5f * MathF.Sin(time * 8));
+        Sparkle(sb, new Vector2(floor.GapLeft, floor.Y - 4), 6, Color.White * blink);
+        Sparkle(sb, new Vector2(floor.GapRight, floor.Y - 4), 6, Color.White * blink);
+        if (floor.Moves)
         {
-            for (int x = 0; x < w; x++)
+            float dir = MathF.Cos(floor.DriftPhase) >= 0 ? 1 : -1;
+            for (int i = 0; i < 3; i++)
             {
-                data[(y * w) + x] = Color.White * alpha(x, y);
+                float x = floor.GapCenter + (dir * (i * 16 - 16));
+                Rect(sb, x - 3, floor.Y + 26 + (i % 2 * 2), 6, 14, Color.White * 0.8f);
             }
         }
+    }
 
-        var texture = new Texture2D(device, w, h);
-        texture.SetData(data);
-        return texture;
+    private void Bricks(SpriteBatch sb, float edge, float y, int direction, Color tint)
+    {
+        Rect(sb, direction < 0 ? 0 : edge, y + 67, direction < 0 ? edge : DropRun.Width - edge, 8, Color.Black * 0.18f);
+        float x = edge;
+        while (direction < 0 ? x > 0 : x < DropRun.Width)
+        {
+            float left = direction < 0 ? x - Floor.Width : x;
+            sb.Draw(Floor, new Vector2(left, y), tint);
+            x += direction * Floor.Width;
+        }
+
+        sb.Draw(FloorEdge, new Vector2(direction < 0 ? edge - FloorEdge.Width : edge, y), null, tint, 0, Vector2.Zero, 1,
+            direction < 0 ? SpriteEffects.None : SpriteEffects.FlipHorizontally, 0);
+    }
+
+    private void Notched(SpriteBatch sb, Rectangle r, Color color, int u, bool roundBottom = true)
+    {
+        Rect(sb, r.X + u, r.Y, r.Width - (2 * u), r.Height, color);
+        Rect(sb, r.X, r.Y + u, u, r.Height - (roundBottom ? 2 * u : u), color);
+        Rect(sb, r.Right - u, r.Y + u, u, r.Height - (roundBottom ? 2 * u : u), color);
     }
 }

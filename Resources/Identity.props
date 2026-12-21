@@ -25,7 +25,14 @@
     <!-- Public version string players see. Android versionName. -->
     <ApplicationDisplayVersion>2.0</ApplicationDisplayVersion>
 
-    <!-- Global scoreboard API base URL (see docs/SCOREBOARD.md). Empty = local scores only. -->
+    <!-- Author and copyright, shown in Windows file properties and the in-game About screen. -->
+    <Authors>Sahin Ozdemir</Authors>
+    <Company>Sahin Ozdemir</Company>
+    <Product>Drop Monkey</Product>
+    <Copyright>Copyright (c) 2014-2026 Sahin Ozdemir</Copyright>
+    <Version>$(ApplicationDisplayVersion)</Version>
+
+    <!-- Global scoreboard API base URL (see docs/SCOREBOARD.md), e.g. https://dropmonkey-scores.you.workers.dev. Empty = local scores only. -->
     <ScoreboardUrl></ScoreboardUrl>
 
   </PropertyGroup>

@@ -9,13 +9,15 @@
 **Fall fast. Thread the gaps. Grab every banana.**
 
 Drop Monkey is an endless falling game built with [MonoGame](https://monogame.net/).
-It started life in 2014 on Windows Phone and Android. This is the modernized
-version, with new art, smoother controls and a working world scoreboard.
+It started life in 2014 on Windows Phone and Android. This is the remastered
+version: the original pixel art with modern effects, a chiptune soundtrack that
+speeds up as you fall, smoother controls and a working world scoreboard.
 
 <p>
-  <img src="docs/images/menu.png" alt="Main menu" width="240">
-  <img src="docs/images/play.png" alt="Falling through the gaps" width="240">
-  <img src="docs/images/gameover.png" alt="Game over with world rank" width="240">
+  <img src="docs/images/menu.png" alt="Main menu" width="190">
+  <img src="docs/images/play.png" alt="Falling through the gaps" width="190">
+  <img src="docs/images/gameover.png" alt="Game over with world rank" width="190">
+  <img src="docs/images/about.png" alt="About screen" width="190">
 </p>
 
 ## Play
@@ -57,7 +59,6 @@ Ready-to-play packages are attached to each
 
 - [.NET SDK](global.json) and the .NET Android workload.
 - Android SDK API 37 and JDK 21 or newer.
-- The Segoe UI font (installed with Windows) for the content build.
 - Visual Studio 2026, VS Code or the .NET CLI.
 
 ### Windows
@@ -102,16 +103,25 @@ dotnet test .\Tests\DropMonkey.Tests.csproj
 
 | Directory | Contents |
 | --- | --- |
-| [Source](Source) | Shared gameplay, procedural art, input, saving and scoreboard client |
+| [Source](Source) | Shared gameplay, rendering, pixel font, chiptune synth, input, saving and scoreboard client |
 | [Platforms](Platforms) | Windows and Android hosts |
 | [Server](Server) | World scoreboard API (Cloudflare Worker + D1) |
-| [Content](Content) | Fonts, sounds and content pipeline |
+| [Content](Content) | The 2014 sprites and sounds, and the content pipeline |
 | [Artwork](Artwork) | Icon master and the original 2014 artwork |
 | [Resources](Resources) | App identity, icons and launch resources |
 | [Tests](Tests) | Gameplay and scoreboard rule tests |
 
 See the [development guide](docs/DEVELOPMENT.md) for gameplay rules, artwork
 generation and validation commands.
+
+## About
+
+Drop Monkey was created by **Sahin Ozdemir**. It was first released in 2014 for
+Windows Phone and Android, and remastered in 2026 for Windows and Android. The
+pixel art, sounds and game design are from the 2014 original. The game's About
+screen shows the version, credits and links.
+
+Copyright © 2014-2026 Sahin Ozdemir.
 
 ## Contribute and Support
 

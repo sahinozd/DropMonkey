@@ -8,8 +8,7 @@ The projects use the SDK in [global.json](../global.json) and MonoGame 3.8.6.1.
 The solution includes the desktop and Android games, the scoreboard server and
 the tests.
 
-Requirements: .NET Android workload, Android API 37 SDK, JDK 21 or newer, and
-the Segoe UI font for content compilation. Set `JAVA_HOME` and `ANDROID_HOME`
+Requirements: .NET Android workload, Android API 37 SDK, JDK 21 or newer. Set `JAVA_HOME` and `ANDROID_HOME`
 as needed.
 
 ```powershell
@@ -49,14 +48,14 @@ device playtest. Keep development installs in the isolated test package.
 All rules live in [DropRun](../Source/Shared/Gameplay/DropRun.cs). It has no
 rendering or input code, so the tests can drive it directly.
 
-- The game uses a 720x1280 portrait screen. Other window sizes are letterboxed.
+- The game uses the original 768x1280 portrait screen. Other window sizes are letterboxed.
   The monkey stays at a fixed height while floors and bananas rise towards it.
 - Floors are 540 pixels apart. The fall starts at 480 px/s and gains 16 px/s
   per floor, up to 1200 px/s.
 - The first gaps are 280 pixels wide. They narrow by 3.5 pixels per floor, down
-  to 150 pixels. The monkey's hitbox is 60x84 pixels.
+  to 150 pixels. The monkey's hitbox is 64x80 pixels, slightly smaller than the sprite, as in the original.
 - From the twelfth floor on, some floors slide from side to side. These floors are
-  orange instead of green.
+  tinted red and show arrows in their gap.
 - There is a 70% chance of a banana halfway between two floors, and an 8% chance
   of a golden one. A banana scores 1 (gold: 3) plus a combo bonus: +1 for each
   banana in a row, up to +5. Letting a banana pass resets the combo.
@@ -71,19 +70,24 @@ The API is in [Server](../Server). Setup, cost and limits are covered in the
 
 ## Artwork and Audio
 
-All graphics are drawn at runtime from four generated textures: circle, glow,
-gradient and rounded panel. The code is in
-[Art.cs](../Source/Shared/Graphics/Art.cs) and
-[Scenery.cs](../Source/Shared/Graphics/Scenery.cs). The art stays sharp at any
-resolution and needs no image assets.
+The sprites in [Content/Assets/Sprites](../Content/Assets/Sprites) are the 2014
+pixel art. [Art.cs](../Source/Shared/Graphics/Art.cs) draws them crisp
+(point-sampled) with modern touches: squash and stretch, motion trails,
+sparkles and the original framed buttons and panels.
+[Scenery.cs](../Source/Shared/Graphics/Scenery.cs) adds the parallax clouds, the
+day-to-night sky, speed lines and pixel particles. All text uses the built-in
+[PixelFont](../Source/Shared/Graphics/PixelFont.cs).
 
-After changing the monkey, bananas or colors, regenerate the app icons, Android
-splash art and README screenshots from the game itself:
+The 2014 sounds are in [Content/Assets/Sounds](../Content/Assets/Sounds). The
+in-game chiptune loop and fanfares are synthesized at startup by
+[Audio.cs](../Source/Shared/Services/Audio.cs). To change the tune, edit the
+`Melody` and `BassRoots` note tables (MIDI note numbers, eighth notes). The
+music speeds up and rises in pitch as the fall gets faster.
+
+After changing the art, regenerate the app icons, Android splash art and README
+screenshots from the game itself:
 
 ```powershell
 dotnet build .\Platforms\DesktopGL\DropMonkey.DesktopGL.csproj
 .\Platforms\DesktopGL\bin\Debug\net11.0\DropMonkey.exe --export-artwork .
 ```
-
-The sounds are the original 2014 recordings. They are in
-[Content/Assets/Sounds](../Content/Assets/Sounds).

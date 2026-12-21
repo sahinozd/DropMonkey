@@ -7,23 +7,23 @@ artwork and the original Drop Monkey sounds use MIT.
 
 ## Fonts
 
-- The content build rasterizes **Segoe UI Bold**, a Microsoft font installed with
-  Windows, into the game's sprite fonts. Only rendered glyph bitmaps ship with
-  the game; the font file itself is not redistributed. Check Microsoft's font
-  redistribution terms before publishing to a store, or swap in an
-  [SIL OFL](https://openfontlicense.org/) font in `Content/Assets/Font`.
+The game draws its text with a 5x7 pixel font written into the code
+(`Source/Shared/Graphics/PixelFont.cs`), inspired by the 8-bit lettering of the
+2014 original. No font files are used or redistributed.
 
 ## Audio
 
-All sounds in `Content/Assets/Sounds` come from the original 2014 Drop Monkey
-release by the project author and are licensed under MIT with the rest of the
-project.
+The sounds in `Content/Assets/Sounds` come from the original 2014 Drop Monkey
+release by Sahin Ozdemir. The in-game chiptune soundtrack and fanfares are
+synthesized by the game itself (`Source/Shared/Services/Audio.cs`). All of it
+is licensed under MIT with the rest of the project.
 
 ## Artwork
 
-All in-game graphics, app icons and splash art are drawn by code
-(`Source/Shared/Graphics`). `Artwork/Original` holds the original 2014
-screenshots and store art for reference.
+The sprites in `Content/Assets/Sprites` (monkey, banana, floor bricks, clouds,
+instructions) are the original 2014 Drop Monkey artwork by Sahin Ozdemir,
+licensed under MIT. Icons and splash art are rendered from those sprites.
+`Artwork/Original` holds the 2014 screenshots and store art for reference.
 
 ## MonoGame
 

@@ -1,8 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
 
-using Microsoft.Xna.Framework.Audio;
-using Microsoft.Xna.Framework.Content;
 
 namespace DropMonkey.Services;
 
@@ -128,62 +126,3 @@ public sealed class ScoreboardClient
     }
 }
 
-/// <summary>The original Drop Monkey sounds: wind while falling, a ding per floor, banana and crash.</summary>
-public sealed class GameSound
-{
-    private readonly SoundEffect _banana;
-    private readonly SoundEffect _pass;
-    private readonly SoundEffect _failure;
-    private readonly SoundEffectInstance _wind;
-    private readonly SoundEffectInstance _intro;
-
-    /// <summary>Loads the sounds.</summary>
-    /// <param name="content">Content manager to load from.</param>
-    public GameSound(ContentManager content)
-    {
-        _banana = content.Load<SoundEffect>("Sounds/banana");
-        _pass = content.Load<SoundEffect>("Sounds/pass");
-        _failure = content.Load<SoundEffect>("Sounds/failure");
-        _wind = content.Load<SoundEffect>("Sounds/wind").CreateInstance();
-        _intro = content.Load<SoundEffect>("Sounds/intro").CreateInstance();
-        _wind.IsLooped = _intro.IsLooped = true;
-    }
-
-    public bool On { get; set; } = true;
-
-    public void Banana(int combo) => Play(_banana, 0.8f, Math.Min(combo * 0.07f, 0.5f));
-
-    public void Pass() => Play(_pass, 0.45f, 0);
-
-    public void Crash() => Play(_failure, 0.9f, 0);
-
-    /// <summary>Switches between menu music, falling wind and silence.</summary>
-    /// <param name="falling">True while a run is in progress.</param>
-    /// <param name="depth">Run depth 0..1, makes the wind louder.</param>
-    public void Ambience(bool falling, float depth)
-    {
-        Loop(_intro, On && !falling, 0.35f);
-        Loop(_wind, On && falling, 0.25f + (depth * 0.45f));
-    }
-
-    private static void Loop(SoundEffectInstance sound, bool play, float volume)
-    {
-        sound.Volume = Math.Clamp(volume, 0, 1);
-        if (play && sound.State != SoundState.Playing)
-        {
-            sound.Play();
-        }
-        else if (!play && sound.State == SoundState.Playing)
-        {
-            sound.Stop();
-        }
-    }
-
-    private void Play(SoundEffect effect, float volume, float pitch)
-    {
-        if (On)
-        {
-            effect.Play(volume, pitch, 0);
-        }
-    }
-}

@@ -34,16 +34,16 @@ public sealed class Banana
 
 /// <summary>
 /// One fall, independent of rendering and input: the monkey stays at a fixed height while
-/// floors and bananas rise towards it. Coordinates are in the 720x1280 virtual screen.
+/// floors and bananas rise towards it. Coordinates are in the 768x1280 virtual screen of the original game.
 /// </summary>
 public sealed class DropRun
 {
-    public const float Width = 720;
+    public const float Width = 768;
     public const float Height = 1280;
     public const float MonkeyY = 380;
-    public const float HitHalfWidth = 30;
-    public const float HitHalfHeight = 42;
-    public const float FloorThickness = 44;
+    public const float HitHalfWidth = 32;
+    public const float HitHalfHeight = 40;
+    public const float FloorThickness = 67;
     public const float FloorSpacing = 540;
     public const float BaseSpeed = 480;
     public const float MaxSpeed = 1200;

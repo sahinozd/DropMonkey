@@ -12,8 +12,8 @@ on:
 permissions:
   contents: write
 
-# Both jobs run on Windows: the content build needs the Segoe UI font, which
-# the Windows runners have out of the box.
+# The game jobs run on Windows, matching the development machines; the Android
+# job needs only the Android workload and JDK that the steps install.
 jobs:
   windows:
     name: Windows
