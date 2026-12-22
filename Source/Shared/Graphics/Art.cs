@@ -79,7 +79,7 @@ public sealed class Art
     public Texture2D Gradient { get; }
     public Texture2D Glow { get; }
     public Texture2D Circle { get; }
-    /// <summary>Power-up colors: shield, magnet, slow motion, tiny monkey, banana rain.</summary>
+    /// <summary>Power-up colors: shield, magnet, slow motion, tiny monkey, banana frenzy.</summary>
     public static readonly Color[] PowerTints = [new(70, 170, 255), new(255, 80, 80), new(170, 100, 255), new(40, 190, 110), new(255, 150, 20)];
 
     /// <summary>The monkey sprite sheets, one per helmet skin.</summary>
@@ -232,7 +232,10 @@ public sealed class Art
         }
         else
         {
-            Text(sb, label, r.Center.ToVector2() - new Vector2(0, 3), px * Math.Min(1, r.Height / 120f), Color.White);
+            // Long labels shrink to fit the button.
+            float size = px * Math.Min(1, r.Height / 120f);
+            size *= Math.Min(1, (r.Width - 40) / Math.Max(1, Measure(label, size).X));
+            Text(sb, label, r.Center.ToVector2() - new Vector2(0, 3), size, Color.White);
         }
     }
 
@@ -299,9 +302,10 @@ public sealed class Art
     /// Draws a floor of HD bricks with rounded ends at its openings. Each kind has its own tint
     /// and marks: arrows on sliding gaps (and pause bars when a stop-and-go gap waits), inward
     /// arrows on closing gaps, springs on bouncy floors, a golden glow under a second gap and
-    /// cracks on a cracked panel.
+    /// cracks on a cracked panel. During banana fever (gold from 0 to 1) every floor turns a
+    /// shimmering gold, to show it can be smashed.
     /// </summary>
-    public void FloorSprite(SpriteBatch sb, Floor floor, float time)
+    public void FloorSprite(SpriteBatch sb, Floor floor, float time, float gold = 0)
     {
         Color tint = floor.Smashed ? Color.White : floor.Kind switch
         {
@@ -312,10 +316,16 @@ public sealed class Art
             _ => Color.White,
         };
 
+        if (gold > 0)
+        {
+            float shimmer = 0.5f + (0.5f * MathF.Sin((time * 6) + (floor.Number * 0.9f)));
+            tint = Color.Lerp(tint, Color.Lerp(new Color(255, 190, 50), new Color(255, 236, 140), shimmer), gold * 0.9f);
+        }
+
         // The openings, left to right; the bricks fill everything in between.
         var openings = new List<(float L, float R)> { (floor.GapLeft, floor.GapRight) };
         bool cracked = floor.Kind == FloorKind.Cracked && floor.HasSide;
-        if (floor.HasSide && (floor.Kind == FloorKind.TwoGap || floor.Crumbled))
+        if (floor.HasSide)
         {
             openings.Add((floor.SideLeft, floor.SideRight));
             openings.Sort();
@@ -329,6 +339,23 @@ public sealed class Art
         }
 
         Span(sb, from, float.PositiveInfinity, floor.Y, tint, floor.Zone);
+        if (gold > 0)
+        {
+            // A shimmering gold layer over the bricks, inside their rounded ends.
+            float cap = FloorEdges[floor.Zone].Width * DropRun.FloorThickness / 96f;
+            Color glaze = Color.Lerp(Gold, Yellow, 0.5f + (0.5f * MathF.Sin((time * 6) + (floor.Number * 0.9f)))) * (0.45f * gold);
+            float left = 0;
+            foreach ((float l, float r) in openings.Append((DropRun.Width + cap, DropRun.Width + cap)))
+            {
+                float x0 = left <= 0 ? 0 : left + cap, x1 = Math.Min(DropRun.Width, l - cap);
+                if (x1 > x0)
+                {
+                    Rect(sb, x0, floor.Y + 6, x1 - x0, DropRun.FloorThickness - 14, glaze);
+                }
+
+                left = r;
+            }
+        }
 
         if (floor.Smashed)
         {
@@ -339,15 +366,7 @@ public sealed class Art
         Color mark = Color.White * 0.85f;
         if (cracked && !floor.Crumbled)
         {
-            float l = floor.SideLeft, w = floor.SideWidth;
-            Rect(sb, l, floor.Y + 6, w, DropRun.FloorThickness - 12, Color.Black * 0.18f);
-            for (int i = 0; i < 3; i++)
-            {
-                float x = l + (w * (0.2f + (i * 0.3f)));
-                Line(sb, new Vector2(x, floor.Y + 8), new Vector2(x + 14, floor.Y + 30), 4, Shadow * 0.8f);
-                Line(sb, new Vector2(x + 14, floor.Y + 30), new Vector2(x - 6, floor.Y + 46), 4, Shadow * 0.8f);
-                Line(sb, new Vector2(x - 6, floor.Y + 46), new Vector2(x + 8, floor.Y + 62), 4, Shadow * 0.8f);
-            }
+            CrackedSlab(sb, floor, time);
         }
 
         if (floor.Kind == FloorKind.TwoGap && floor.HasSide)
@@ -409,6 +428,47 @@ public sealed class Art
         }
     }
 
+    // A cracked panel: a separate pale slab in the opening, split by thick jagged cracks. It
+    // trembles and sheds crumbs, so it reads as "this breaks" from the corner of the eye.
+    private void CrackedSlab(SpriteBatch sb, Floor floor, float time)
+    {
+        const float t = DropRun.FloorThickness;
+        float l = floor.SideLeft + 4, r = floor.SideRight - 4, w = r - l;
+        float y = floor.Y + (MathF.Sin((time * 22) + floor.Number) * 2);
+        Span(sb, l, r, y, new Color(200, 190, 180), floor.Zone);
+        Rect(sb, l + 8, y + 7, w - 16, t - 14, new Color(240, 214, 160) * 0.8f);
+
+        // One crack zigzags across the slab, with two branches running down from it.
+        var points = new Vector2[7];
+        for (int i = 0; i < points.Length; i++)
+        {
+            points[i] = new Vector2(l + 10 + ((w - 20) * i / (points.Length - 1)), y + (t * (i % 2 == 0 ? 0.32f : 0.62f)));
+        }
+
+        foreach ((float width, Color color) in new[] { (10f, new Color(90, 50, 30)), (5f, new Color(40, 20, 10)) })
+        {
+            for (int i = 1; i < points.Length; i++)
+            {
+                Line(sb, points[i - 1], points[i], width, color);
+            }
+
+            foreach (int i in new[] { 2, 4 })
+            {
+                Vector2 mid = points[i] + new Vector2(14, (t * 0.2f) + 4);
+                Line(sb, points[i], mid, width * 0.8f, color);
+                Line(sb, mid, new Vector2(mid.X - 10, y + t - 4), width * 0.8f, color);
+            }
+        }
+
+        // Crumbs trickling off its underside.
+        for (int i = 0; i < 5; i++)
+        {
+            float phase = ((time * 0.9f) + (i * 0.37f) + (floor.Number * 0.13f)) % 1;
+            float x = l + (w * (0.12f + (0.76f * ((i * 0.618f) % 1))));
+            Rect(sb, x - 4, y + t + (phase * 70), 8, 8, new Color(170, 120, 70) * (1 - phase));
+        }
+    }
+
     // A run of bricks from x0 to x1, with a rounded end wherever it meets an opening (an
     // infinite end runs off the screen). Tiles start at a rounded end, so the wave on top
     // continues into the end piece; a run with two rounded ends trims its last tile.
@@ -466,7 +526,7 @@ public sealed class Art
     public void CoconutSprite(SpriteBatch sb, Vector2 at, float time) =>
         sb.Draw(Coconut, at, null, Color.White, time * 5, new Vector2(56), 0.75f, SpriteEffects.None, 0);
 
-    /// <summary>A bobbing power-up bubble: 0 shield, 1 magnet, 2 slow motion, 3 tiny monkey, 4 banana rain.</summary>
+    /// <summary>A bobbing power-up bubble: 0 shield, 1 magnet, 2 slow motion, 3 tiny monkey, 4 banana frenzy.</summary>
     public void PowerUpSprite(SpriteBatch sb, Vector2 pos, float time, int kind, float scale = 1)
     {
         Color[] tints = PowerTints;

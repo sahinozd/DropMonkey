@@ -27,8 +27,10 @@ public sealed class SaveData
     public int CloseCalls { get; set; }
     public int PowerUps { get; set; }
     public int Smashes { get; set; }
-    public int DiveFloors { get; set; }
     public int Fevers { get; set; }
+
+    // The one-time tips already shown, such as the first cracked floor or the first fever.
+    public List<string> Hints { get; set; } = [];
 
     // Missions: the active ones, how many are done, the next tier of each kind and the
     // bananas they paid (which count towards skins).

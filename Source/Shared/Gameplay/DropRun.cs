@@ -4,11 +4,11 @@ namespace DropMonkey.Gameplay;
 public enum RunEventKind
 {
     FloorPassed, Banana, GoldenBanana, BananaMissed, Crash, PowerUp, ShieldBreak, NearMiss, ZoneReached,
-    Bounce, Crumble, DiveBonus, FeverStart, FeverEnd, HazardSmash, CoconutDrop,
+    Bounce, Crumble, FeverStart, FeverEnd, HazardSmash, CoconutDrop,
 }
 
 /// <summary>Power-ups float between floors: a one-hit shield, a banana magnet, slow motion,
-/// a tiny monkey that fits narrow gaps and a rain of bananas.</summary>
+/// a tiny monkey that fits narrow gaps and banana frenzy (Rain in the code): trails of bananas.</summary>
 public enum PowerKind { Shield, Magnet, Slow, Tiny, Rain }
 
 /// <summary>
@@ -68,7 +68,7 @@ public sealed class PowerUp
 }
 
 /// <summary>A rising banana. Golden bananas are rare and worth more. Bonus bananas (from banana
-/// rain) never break the combo when missed.</summary>
+/// frenzy) never break the combo when missed.</summary>
 public sealed class Banana
 {
     public float X;
@@ -123,7 +123,6 @@ public sealed class DropRun
     public const float RainSeconds = 6;
     public const float FeverSeconds = 6;
     public const int FeverCombo = 10;
-    public const float DiveGear = 1.6f;
     public const float BrakeGear = 0.6f;
     public const float BrakeSeconds = 2;
     public const float BrakeRefillSeconds = 7;
@@ -155,17 +154,16 @@ public sealed class DropRun
     public float RainTime { get; private set; }
     public float FeverTime { get; private set; }
 
-    /// <summary>Steering up or down: 1 dives (faster, a bonus point a floor), -1 brakes
-    /// (slower, while the brake lasts), 0 falls normally. Set by input every frame.</summary>
+    /// <summary>Braking: -1 brakes (slower, while the brake lasts), 0 falls normally.
+    /// Set by input every frame.</summary>
     public float Throttle { get; set; }
 
     /// <summary>How much brake is left, from 0 to 1. It drains while braking and refills slowly.</summary>
     public float BrakeEnergy { get; private set; } = 1;
 
-    /// <summary>The current speed multiplier from diving or braking; it eases towards its target.</summary>
+    /// <summary>The current speed multiplier from braking; it eases towards its target.</summary>
     public float Gear { get; private set; } = 1;
 
-    public bool Diving => Throttle > 0.5f;
     public bool Braking => Throttle < -0.5f && !BrakeSpent;
 
     /// <summary>True after the brake ran out, until it has refilled to a third.</summary>
@@ -197,15 +195,14 @@ public sealed class DropRun
     public int NearMisses { get; private set; }
     public int PowerUpsTaken { get; private set; }
     public int Smashes { get; private set; }
-    public int DiveFloors { get; private set; }
     public int Fevers { get; private set; }
     public int Bounces { get; private set; }
 
     /// <summary>Fall speed in virtual pixels per second; it grows with every floor passed.</summary>
     public float Speed => Math.Min(MaxSpeed, BaseSpeed + (FloorsPassed * 12));
 
-    /// <summary>How fast the world actually rises: speed with slow motion, diving, braking and fever.</summary>
-    public float Pace => Speed * TimeScale * Gear * (Fever ? 1.2f : 1);
+    /// <summary>How fast the world actually rises: speed with slow motion and braking.</summary>
+    public float Pace => Speed * TimeScale * Gear;
 
     /// <summary>How deep the run is, from 0 at the start to 1 at maximum speed.</summary>
     public float Depth => Math.Min(1, FloorsPassed / (float)(LastZone * FloorsPerZone));
@@ -252,7 +249,7 @@ public sealed class DropRun
 
         BrakeEnergy = Braking ? Math.Max(0, BrakeEnergy - (dt / BrakeSeconds)) : Math.Min(1, BrakeEnergy + (dt / BrakeRefillSeconds));
         BrakeSpent = BrakeEnergy <= 0 || (BrakeSpent && BrakeEnergy < 0.34f);
-        float gear = Diving ? DiveGear : Braking ? BrakeGear : 1;
+        float gear = Braking ? BrakeGear : 1;
         Gear += (gear - Gear) * (1 - MathF.Exp(-8 * dt));
 
         // A bounce throws the world back down for a moment: the monkey pops up off the floor.
@@ -424,13 +421,6 @@ public sealed class DropRun
                     _events.Add(new RunEvent(RunEventKind.NearMiss, MonkeyX, MonkeyY, 2));
                 }
 
-                if (Gear > 1.3f && !floor.Crumbled)
-                {
-                    Score++;
-                    DiveFloors++;
-                    _events.Add(new RunEvent(RunEventKind.DiveBonus, MonkeyX, MonkeyY, 1));
-                }
-
                 if (FloorsPassed % FloorsPerZone == 0)
                 {
                     _events.Add(new RunEvent(RunEventKind.ZoneReached, Width / 2, MonkeyY, ZoneNumber));
@@ -530,7 +520,7 @@ public sealed class DropRun
         }
     }
 
-    // A diagonal line of five bonus bananas across a stretch, for banana rain.
+    // A diagonal line of five bonus bananas across a stretch, for banana frenzy.
     private void AddBananaLine(float y)
     {
         float center = 170 + (_random.NextSingle() * (Width - 340));

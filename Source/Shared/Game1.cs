@@ -12,7 +12,7 @@ using Microsoft.Xna.Framework.Input;
 namespace DropMonkey;
 
 /// <summary>The screens the game moves between.</summary>
-public enum Screen { Menu, Ready, Playing, Paused, Crashed, GameOver, Scores, About, Skins, Missions, Stats }
+public enum Screen { Menu, Ready, Playing, Paused, Crashed, GameOver, Scores, About, Skins, HowTo, Stats }
 
 /// <summary>Drop Monkey: steer a falling monkey through the gaps and grab bananas on the way down.</summary>
 public sealed class Game1 : Game
@@ -30,7 +30,9 @@ public sealed class Game1 : Game
     private static readonly Rectangle PlayButton = new(40, 740, 330, 170);
     private static readonly Rectangle ScoresButton = new(398, 740, 330, 170);
     private static readonly Rectangle DailyButton = new(40, 930, 330, 115);
-    private static readonly Rectangle MissionsButton = new(398, 930, 330, 115);
+    private static readonly Rectangle HowToButton = new(398, 930, 330, 115);
+    private static readonly Rectangle PrevButton = new(50, 1110, 160, 130);
+    private static readonly Rectangle NextButton = new(558, 1110, 160, 130);
     private static readonly Rectangle SkinsButton = new(40, 1065, 210, 105);
     private static readonly Rectangle StatsButton = new(279, 1065, 210, 105);
     private static readonly Rectangle AboutButton = new(518, 1065, 210, 105);
@@ -67,10 +69,18 @@ public sealed class Game1 : Game
     private float _stateTime;
     private float _shake;
     private float _flash;
-    private float _banner;
-    private string _bannerText = "";
+    private readonly Queue<Toast> _toasts = new();
+    private Toast? _toast;
+    private float _toastTime;
+    private float _comboLost;
+    private float _gold;
+    private int _page;
+    private List<MissionRow> _missionRows = [];
+    private const int HowToPages = 5;
     private static readonly string[] ZoneNames = ["BRICK SKY", "JUNGLE", "ICE PEAKS", "GOLDEN NIGHT"];
-    private static readonly string[] PowerNames = ["SHIELD!", "MAGNET!", "SLOW MOTION!", "TINY MONKEY!", "BANANA RAIN!"];
+    private static readonly string[] PowerNames = ["SHIELD", "MAGNET", "SLOW MOTION", "TINY MONKEY", "BANANA FRENZY"];
+    private static readonly string[] PowerHelp =
+        ["SMASHES ONE FLOOR OR HAZARD", "PULLS NEARBY BANANAS TO YOU", "SLOWS THE FALL FOR A WHILE", "SHRINKS YOU FOR NARROW GAPS", "LINES OF BONUS BANANAS"];
     private static readonly Color[] PowerColors = Art.PowerTints;
     private static readonly float[] PowerSeconds = [1, DropRun.MagnetSeconds, DropRun.SlowSeconds, DropRun.TinySeconds, DropRun.RainSeconds];
     private readonly Random _missionRandom = new();
@@ -219,7 +229,19 @@ public sealed class Game1 : Game
 
         _shake = Math.Max(0, _shake - (dt * 2.5f));
         _flash = Math.Max(0, _flash - (dt * 3));
-        _banner = Math.Max(0, _banner - dt);
+        _comboLost = Math.Max(0, _comboLost - dt);
+        float gold = _run.Fever && Screen is Screen.Playing or Screen.Paused ? 1 : 0;
+        _gold += (gold - _gold) * (1 - MathF.Exp(-6 * dt));
+        if (_toast != null && Screen != Screen.Paused)
+        {
+            _toastTime += dt;
+            if (_toastTime >= _toast.Seconds)
+            {
+                _toast = _toasts.Count > 0 ? _toasts.Dequeue() : null;
+                _toastTime = 0;
+            }
+        }
+
         _fade = Math.Max(0, _fade - (dt * 4));
         _scorePop = Math.Max(0, _scorePop - (dt * 5));
         if (_run.Score != _lastScore)
@@ -239,12 +261,12 @@ public sealed class Game1 : Game
         float pan = Screen is Screen.Ready or Screen.Playing or Screen.Crashed ? _run.MonkeyX - (DropRun.Width / 2) : 0;
         _scenery.Pan += (pan - _scenery.Pan) * (1 - MathF.Exp(-6 * dt));
         _scenery.Update(dt, Screen switch { Screen.Playing => _run.Pace, Screen.Paused => 0, Screen.Crashed => 60, _ => 150 });
-        _sound.Ambience(Screen is Screen.Ready or Screen.Playing, rush);
+        _sound.Ambience(Screen is Screen.Ready or Screen.Playing, rush, Screen == Screen.Playing && _run.Fever, _run.FeverTime < 1.5f);
         base.Update(gameTime);
     }
 
-    // How fast the fall feels, from 0 at the start to about 1.5 when diving in a fever at full
-    // speed: it drives the speed lines, the camera pull-back and the wind.
+    // How fast the fall feels, from 0 at the start to 1.3 in a fever at full speed (less while
+    // braking): it drives the speed lines, the camera pull-back and the wind.
     private float Rush => Math.Clamp(_run.Depth + ((_run.Gear - 1) * 0.9f) + (_run.Fever ? 0.3f : 0), 0, 1.6f);
 
     private void Buzz(int milliseconds)
@@ -276,9 +298,10 @@ public sealed class Game1 : Game
                 {
                     OpenScores(false);
                 }
-                else if (_input.TappedIn(MissionsButton))
+                else if (_input.TappedIn(HowToButton))
                 {
-                    Go(Screen.Missions);
+                    _page = 0;
+                    Go(Screen.HowTo);
                 }
                 else if (_input.TappedIn(SkinsButton))
                 {
@@ -325,7 +348,26 @@ public sealed class Game1 : Game
 
                 break;
 
-            case Screen.Missions:
+            case Screen.HowTo:
+                if (back || _input.TappedIn(BackButton))
+                {
+                    Go(Screen.Menu);
+                }
+                else if ((_input.TappedIn(NextButton) || _input.KeyPressed(Keys.Right) || _input.KeyPressed(Keys.Space)) && _page < HowToPages - 1)
+                {
+                    _page++;
+                    _stateTime = 0.3f;
+                    _sound.Pass();
+                }
+                else if ((_input.TappedIn(PrevButton) || _input.KeyPressed(Keys.Left)) && _page > 0)
+                {
+                    _page--;
+                    _stateTime = 0.3f;
+                    _sound.Pass();
+                }
+
+                break;
+
             case Screen.Stats:
                 if (back || _input.TappedIn(BackButton))
                 {
@@ -358,6 +400,7 @@ public sealed class Game1 : Game
                 _run.Update(dt);
                 HandleEvents();
                 CheckMilestones();
+                CheckHints();
                 for (int i = _trail.Length - 1; i > 0; i--)
                 {
                     _trail[i] = _trail[i - 1];
@@ -465,12 +508,73 @@ public sealed class Game1 : Game
             _run.TargetX = _run.MonkeyX + (keys * 4400 * dt);
         }
 
-        // Dive and brake: hold the finger a little below where it touched down to dive, above
-        // to brake; or hold Down/S and Up/W.
+        // Brake: slide the finger up a little from where it touched down, or hold Up/W.
         _dragY = _input.Pressed || !_input.Down ? 0 : Math.Clamp(_dragY + _input.Delta.Y, -150, 150);
-        float throttle = _dragY > 60 ? 1 : _dragY < -60 ? -1 : 0;
-        throttle += (_input.KeyDown(Keys.Down) || _input.KeyDown(Keys.S) ? 1 : 0) - (_input.KeyDown(Keys.Up) || _input.KeyDown(Keys.W) ? 1 : 0);
-        _run.Throttle = Math.Clamp(throttle, -1, 1);
+        bool brake = _dragY < -70 || _input.KeyDown(Keys.Up) || _input.KeyDown(Keys.W);
+        _run.Throttle = brake ? -1 : 0;
+    }
+
+    // Shows a message in the band under the score, above the monkey, so it never covers the
+    // gaps ahead. Major messages (zones, fever, missions, tips) wait their turn; minor ones
+    // show only when nothing major is up, and a newer one replaces them.
+    private void Say(string title, Color color, bool major = false, string detail = "", float seconds = 0)
+    {
+        var toast = new Toast(title, detail, color, seconds > 0 ? seconds : major ? 1.8f : 1f, major);
+        if (_toast is not { Major: true })
+        {
+            _toast = toast;
+            _toastTime = 0;
+        }
+        else if (major && _toasts.Count < 4)
+        {
+            _toasts.Enqueue(toast);
+        }
+    }
+
+    // A tip shown once ever, the first time the player meets something.
+    private void Hint(string key, string title, string detail, Color? color = null)
+    {
+        if (_save.Hints.Contains(key))
+        {
+            return;
+        }
+
+        _save.Hints.Add(key);
+        Say(title, color ?? Art.Lime, true, detail, 3);
+    }
+
+    private void CheckHints()
+    {
+        foreach (Floor f in _run.Floors.Where(f => !f.Passed && !f.Smashed && f.Kind != FloorKind.Plain && f.Y < DropRun.Height - 150))
+        {
+            (string title, string detail) = f.Kind switch
+            {
+                FloorKind.Moving => ("SLIDING GAP", "THE ARROW SHOWS THE WAY"),
+                FloorKind.StopGo => ("STOP-AND-GO GAP", "IT SLIDES, THEN WAITS"),
+                FloorKind.Closing => ("CLOSING GAP", "IT NARROWS AS YOU COME"),
+                FloorKind.Bouncy => ("BOUNCY FLOOR", "IT THROWS YOU BACK UP ONCE"),
+                FloorKind.TwoGap => ("TWO GAPS", "THE NARROW ONE HIDES GOLD"),
+                _ => ("CRACKED PANEL", "BREAKS, BUT NO POINT, NO COMBO"),
+            };
+            Hint(f.Kind.ToString(), title, detail);
+        }
+
+        foreach (Hazard h in _run.Hazards.Where(h => !h.Gone))
+        {
+            if (h.Kind == HazardKind.Bird && h.Y < DropRun.Height - 100)
+            {
+                Hint("Bird", "BIRD!", "DODGE IT, OR SMASH IT IN A FEVER", Art.Red);
+            }
+            else if (h.Kind == HazardKind.Coconut)
+            {
+                Hint("Coconut", "COCONUT!", "WATCH FOR THE RED ! UP TOP", Art.Red);
+            }
+        }
+
+        if (_run.Combo >= 3)
+        {
+            Hint("Combo", "BANANA COMBO", "10 IN A ROW: BANANA FEVER", Art.Yellow);
+        }
     }
 
     // Missions completed mid-run, a new best score and passing the old record depth.
@@ -480,27 +584,27 @@ public sealed class Game1 : Game
         {
             _sound.Mission();
             Buzz(50);
-            _banner = 2.2f;
-            _bannerText = $"MISSION DONE!\n+{Progress.Reward(mission.Tier)} BANANAS";
-            _scenery.ConfettiShower();
+            Say("MISSION DONE!", Art.Yellow, true, $"{Progress.Describe(mission)}  +{Progress.Reward(mission.Tier)}", 2);
         }
 
         if (!_bestAnnounced && _save.Best > 0 && _run.Score > _save.Best)
         {
             _bestAnnounced = true;
-            _popups.Add(("NEW BEST!", new Vector2(C, 300 + HudTop - Lift), Art.Lime, 1.4f));
+            Say("NEW BEST!", Art.Lime, true, "", 1.2f);
             _sound.NearMiss();
         }
 
         if (!_depthAnnounced && _save.BestFloors > 0 && _run.FloorsPassed > _save.BestFloors)
         {
             _depthAnnounced = true;
-            _popups.Add(("DEEPEST FALL EVER!", new Vector2(C, DropRun.MonkeyY - 160), Art.Yellow, 1.4f));
+            Say("DEEPEST FALL EVER!", Art.Yellow, true, "", 1.2f);
         }
     }
 
     private void HandleEvents()
     {
+        // At high speed the small score popups go quiet; sounds and sparks still tell the story.
+        bool quiet = Rush > 0.8f;
         foreach (RunEvent e in _run.Events)
         {
             var at = new Vector2(e.X, e.Y);
@@ -514,9 +618,8 @@ public sealed class Game1 : Game
                     if (_run.FloorsPassed % 10 == 0)
                     {
                         _sound.SpeedUp();
-                        _banner = 1.4f;
-                        _bannerText = "SPEED UP!";
-                        _flash = 0.6f;
+                        Say("SPEED UP!", Color.White);
+                        _flash = 0.2f;
                     }
 
                     break;
@@ -525,78 +628,96 @@ public sealed class Game1 : Game
                     bool gold = e.Kind == RunEventKind.GoldenBanana;
                     _sound.Banana(_run.Combo, gold);
                     _scenery.Burst(at, gold ? Art.Gold : Art.Yellow, gold ? 30 : 16, gold ? 520 : 380, 400);
-                    _popups.Add(($"+{e.Points}" + (_run.Combo > 1 ? $" X{_run.Combo}" : ""), at - new Vector2(0, 40), gold ? Art.Gold : Art.Yellow, 0.9f));
+                    if (!quiet || gold)
+                    {
+                        Popup($"+{e.Points}", at - new Vector2(0, 40), gold ? Art.Gold : Art.Yellow);
+                    }
+
                     break;
                 case RunEventKind.BananaMissed:
-                    _popups.Add(("COMBO LOST", new Vector2(C, 240 + HudTop - Lift), Color.White, 0.8f));
+                    _comboLost = 0.9f;
                     break;
                 case RunEventKind.PowerUp:
-                    _sound.PowerUp();
-                    Buzz(20);
+                    bool frenzy = e.Points == (int)PowerKind.Rain;
+                    if (frenzy)
+                    {
+                        _sound.Frenzy();
+                    }
+                    else
+                    {
+                        _sound.PowerUp();
+                    }
+
+                    Buzz(frenzy ? 60 : 20);
                     _scenery.Burst(at, PowerColors[e.Points], 26, 480, 300);
-                    _popups.Add((PowerNames[e.Points], at - new Vector2(0, 60), PowerColors[e.Points], 1.1f));
-                    _flash = 0.25f;
+                    Say(PowerNames[e.Points] + "!", PowerColors[e.Points], frenzy, frenzy ? "BANANA TRAILS AHEAD" : "", frenzy ? 1.6f : 0);
+                    _flash = 0.2f;
                     break;
                 case RunEventKind.ShieldBreak:
                     _sound.Smash();
                     Buzz(50);
                     _shake = 0.7f;
-                    _flash = 0.5f;
+                    _flash = 0.3f;
                     _scenery.Burst(at + new Vector2(0, 30), new Color(200, 120, 60), 40, 700);
                     _scenery.Burst(at, e.Points == 1 ? Art.Gold : new Color(150, 210, 255), 24, 520, 200);
-                    _popups.Add(("SMASH!", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Color.White, 1));
+                    Popup("SMASH!", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Color.White);
                     break;
                 case RunEventKind.HazardSmash:
                     _sound.Smash();
                     Buzz(50);
                     _shake = 0.5f;
                     _scenery.Burst(at, e.Points == (int)HazardKind.Bird ? new Color(80, 170, 255) : new Color(150, 90, 40), 30, 600);
-                    _popups.Add((e.Points == (int)HazardKind.Bird ? "BONK!" : "CRACK!", at - new Vector2(0, 80), Color.White, 1));
+                    Popup(e.Points == (int)HazardKind.Bird ? "BONK!" : "CRACK!", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Color.White);
                     break;
                 case RunEventKind.NearMiss:
                     _sound.NearMiss();
                     Buzz(15);
                     _scenery.Burst(at, Art.Lime, 14, 360, -100);
-                    _popups.Add(("CLOSE CALL! +2", at + new Vector2(0, -110), Art.Lime, 1));
-                    break;
-                case RunEventKind.DiveBonus:
-                    _popups.Add(("DIVE +1", at + new Vector2(110, -40), Color.White, 0.8f));
+                    if (!quiet)
+                    {
+                        Popup("+2", at + new Vector2(0, -110), Art.Lime);
+                    }
+
                     break;
                 case RunEventKind.Bounce:
                     _sound.Bounce();
                     Buzz(40);
                     _shake = 0.35f;
                     _scenery.Burst(at, Art.Lime, 18, 420, 600);
-                    _popups.Add(("BOING!", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Art.Lime, 1));
+                    Popup("BOING!", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Art.Lime);
                     break;
                 case RunEventKind.Crumble:
                     _sound.Crumble();
                     Buzz(40);
                     _shake = 0.4f;
                     _scenery.Burst(at + new Vector2(0, 30), new Color(150, 110, 80), 36, 560);
-                    _popups.Add(("CRUMBLE! NO POINT", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Color.White, 1));
+                    Popup("NO POINT", new Vector2(_run.MonkeyX, DropRun.MonkeyY - 120), Color.White);
                     break;
                 case RunEventKind.FeverStart:
                     _sound.Fever();
                     Buzz(60);
-                    _banner = 1.8f;
-                    _bannerText = "BANANA FEVER!";
-                    _flash = 0.5f;
-                    _scenery.ConfettiShower();
+                    _flash = 0.3f;
+                    if (_save.Hints.Contains("Fever"))
+                    {
+                        Say("BANANA FEVER!", Art.Gold, true, "DOUBLE POINTS", 1.5f);
+                    }
+                    else
+                    {
+                        Hint("Fever", "BANANA FEVER!", "DOUBLE POINTS, SMASH EVERYTHING", Art.Gold);
+                    }
+
                     break;
                 case RunEventKind.FeverEnd:
-                    _popups.Add(("FEVER OVER", new Vector2(C, 300 + HudTop - Lift), Color.White, 0.9f));
+                    Say("FEVER OVER", Color.White);
                     break;
                 case RunEventKind.CoconutDrop:
                     _sound.Warning();
                     break;
                 case RunEventKind.ZoneReached:
                     _sound.SpeedUp();
-                    _banner = 2.2f;
                     int lap = e.Points / DropRun.Zones;
-                    _bannerText = $"ZONE {e.Points + 1}\n{ZoneNames[e.Points % DropRun.Zones]}{(lap > 0 ? $" {new string('+', Math.Min(3, lap))}" : "")}";
-                    _flash = 0.7f;
-                    _scenery.ConfettiShower();
+                    Say($"ZONE {e.Points + 1}", Art.Lime, true, ZoneNames[e.Points % DropRun.Zones] + (lap > 0 ? $" {new string('+', Math.Min(3, lap))}" : ""), 2);
+                    _flash = 0.3f;
                     break;
                 case RunEventKind.Crash:
                     _sound.Crash();
@@ -610,6 +731,9 @@ public sealed class Game1 : Game
         }
     }
 
+    // A small number or word floating up from where something happened, above the monkey.
+    private void Popup(string text, Vector2 at, Color color) => _popups.Add((text, at, color, 0.8f));
+
     private void StartRun(bool daily)
     {
         _daily = daily;
@@ -618,6 +742,10 @@ public sealed class Game1 : Game
         _bestAnnounced = _depthAnnounced = false;
         _missionPaid = 0;
         _dragY = 0;
+        _toasts.Clear();
+        _toast = null;
+        _comboLost = 0;
+        _missionRows = [];
         Array.Fill(_trail, new Vector2(C, -DropRun.MaxHeight));
         _popups.Clear();
         Go(Screen.Ready);
@@ -648,7 +776,9 @@ public sealed class Game1 : Game
         }
 
         _save.Best = Math.Max(_save.Best, _run.Score);
+        _missionRows = MissionRowsBefore();
         _missionPaid = Progress.RecordRun(_save, _run, _missionRandom);
+        MissionRowsAfter();
         SaveStore.Save(_save);
         _globalStatus = !_scoreboard.Enabled ? "" : _run.Score == 0 ? "SCORE A POINT TO JOIN THE WORLD BOARD" : "";
         Go(Screen.GameOver);
@@ -661,6 +791,29 @@ public sealed class Game1 : Game
             else
             {
                 Submit();
+            }
+        }
+    }
+
+    // The missions as they stood at the end of the run, for the game over screen.
+    private List<MissionRow> MissionRowsBefore()
+    {
+        Progress.Check(_save, _run);
+        return [.. _save.Missions.Select(m => new MissionRow(
+            Progress.Describe(m), Math.Min(Progress.Measure(m.Kind, _run), Progress.Target(m.Kind, m.Tier)),
+            Progress.Target(m.Kind, m.Tier), m.Done, Progress.Reward(m.Tier), null))];
+    }
+
+    // Completed missions are replaced at the end of the list; pair each with its replacement.
+    private void MissionRowsAfter()
+    {
+        int kept = _missionRows.Count(r => !r.Done);
+        Queue<Mission> fresh = new(_save.Missions.Skip(kept));
+        for (int i = 0; i < _missionRows.Count; i++)
+        {
+            if (_missionRows[i].Done && fresh.Count > 0)
+            {
+                _missionRows[i] = _missionRows[i] with { Next = Progress.Describe(fresh.Dequeue()) };
             }
         }
     }
@@ -767,7 +920,7 @@ public sealed class Game1 : Game
 
     private void Go(Screen screen)
     {
-        if (screen is Screen.Menu or Screen.Scores or Screen.About or Screen.Ready or Screen.Skins or Screen.Missions or Screen.Stats)
+        if (screen is Screen.Menu or Screen.Scores or Screen.About or Screen.Ready or Screen.Skins or Screen.HowTo or Screen.Stats)
         {
             _fade = 1;
         }
@@ -835,7 +988,18 @@ public sealed class Game1 : Game
             _run.PowerUps.Add(new PowerUp { X = 560, Y = DropRun.MonkeyY + 360, Kind = PowerKind.Magnet });
         }
 
+        // A fixed set of missions, so the screenshots look the same on every machine.
+        _missionRows = [];
+        foreach (Mission m in new[] { new Mission { Kind = MissionKind.Bananas }, new Mission { Kind = MissionKind.Floors, Tier = 2 }, new Mission { Kind = MissionKind.Fever } })
+        {
+            int need = Progress.Target(m.Kind, m.Tier), have = Math.Min(need, Progress.Measure(m.Kind, _run));
+            _missionRows.Add(new MissionRow(Progress.Describe(m), have, need, have >= need, Progress.Reward(m.Tier), "MAKE 3 CLOSE CALLS"));
+        }
+
+        _missionPaid = _missionRows.Where(r => r.Done).Sum(r => r.Reward);
         _popups.Clear();
+        _toasts.Clear();
+        _toast = null;
         _time = 2.4f;
         _stateTime = 2;
         _newBest = screen == Screen.GameOver;
@@ -888,9 +1052,9 @@ public sealed class Game1 : Game
                 Layer(MenuY);
                 DrawSkins();
                 break;
-            case Screen.Missions:
+            case Screen.HowTo:
                 Layer(MenuY);
-                DrawMissions();
+                DrawHowTo();
                 break;
             case Screen.Stats:
                 Layer(MenuY);
@@ -959,18 +1123,71 @@ public sealed class Game1 : Game
     // The fever bar under the score: it fills with the banana combo and drains during a fever.
     private void DrawFeverBar()
     {
-        if (_run.Combo == 0 && !_run.Fever)
+        float y = 172 + HudTop;
+        bool fever = _run.Fever;
+        float pulse = 0.5f + (0.5f * MathF.Sin(_time * 14));
+        Color fill = fever ? Color.Lerp(Art.Gold, Color.White, pulse * 0.6f) : Art.Yellow;
+        _art.Rect(_sb, C - 150, y, 300, 20, Color.Black * 0.4f);
+        _art.Rect(_sb, C - 150, y, 300 * _run.FeverCharge, 20, fill);
+        _art.Text(_sb, fever ? "FEVER X2" : "FEVER", new Vector2(C, y + 10), 2.6f, fever ? Color.Lerp(Color.White, Art.Gold, pulse) : Color.White);
+    }
+
+    // The message band under the score: one message at a time, popping in and fading out.
+    private void DrawToast()
+    {
+        if (_toast == null || Screen is not (Screen.Playing or Screen.Paused))
         {
             return;
         }
 
-        float y = 215 + HudTop;
-        Color fill = _run.Fever ? Color.Lerp(Art.Gold, Color.White, 0.5f + (0.5f * MathF.Sin(_time * 14))) : Art.Yellow;
-        _art.Rect(_sb, C - 150, y, 300, 14, Color.Black * 0.35f);
-        _art.Rect(_sb, C - 150, y, 300 * _run.FeverCharge, 14, fill);
-        if (_run.Fever)
+        float pop = Math.Min(1, _toastTime * 8);
+        pop = 1 + (2.7f * MathF.Pow(pop - 1, 3)) + (1.7f * MathF.Pow(pop - 1, 2));
+        float alpha = Math.Clamp((_toast.Seconds - _toastTime) * 4, 0, 1);
+        float y = 232 + HudTop;
+        float px = (_toast.Major ? 7.5f : 5.5f) * pop;
+        px *= Math.Min(1, (W - 60) / Math.Max(1, _art.Measure(_toast.Title, px).X));
+        _art.Text(_sb, _toast.Title, new Vector2(C, y), px, _toast.Color * alpha);
+        if (_toast.Detail.Length > 0)
         {
-            _art.Text(_sb, "FEVER! X2", new Vector2(C, y + 40), 4, Art.Gold);
+            float dpx = Math.Min(4, 4 * (W - 40) / Math.Max(1, _art.Measure(_toast.Detail, 4).X));
+            _art.Text(_sb, _toast.Detail, new Vector2(C, y + 54), dpx, Color.White * alpha);
+        }
+    }
+
+    // Banana fever: a pulsing golden frame around the whole screen.
+    private void DrawFeverFrame()
+    {
+        float ending = _run.FeverTime < 1.5f && _time % 0.3f < 0.12f ? 0.35f : 1;
+        float pulse = 0.5f + (0.5f * MathF.Sin(_time * 10));
+        float t = 16 + (pulse * 8);
+        Color gold = Art.Gold * (0.75f * ending);
+        foreach ((float k, float a) in new[] { (1f, 1f), (2.2f, 0.35f) })
+        {
+            float b = t * k;
+            Color c = gold * a;
+            _art.Rect(_sb, 0, 0, W, b, c);
+            _art.Rect(_sb, 0, _h - b, W, b, c);
+            _art.Rect(_sb, 0, b, b, _h - (2 * b), c);
+            _art.Rect(_sb, W - b, b, b, _h - (2 * b), c);
+        }
+    }
+
+    // A ring of golden dots around the monkey: the fever time left. It blinks near the end.
+    private void FeverRing(Vector2 at, float left, float radius)
+    {
+        if (left < 0.25f && _time % 0.3f < 0.12f)
+        {
+            return;
+        }
+
+        const int dots = 28;
+        int lit = (int)MathF.Ceiling(dots * left);
+        for (int i = 0; i < lit; i++)
+        {
+            float a = (i * MathF.Tau / dots) - (MathF.PI / 2);
+            var p = at + (new Vector2(MathF.Cos(a), MathF.Sin(a)) * radius);
+            _art.Disc(_sb, p, 8, Art.Shadow * 0.6f);
+            _art.Disc(_sb, p, 6, i == lit - 1 ? Color.White : Art.Gold);
         }
     }
 
@@ -997,7 +1214,7 @@ public sealed class Game1 : Game
 
         foreach (Floor f in _run.Floors)
         {
-            _art.FloorSprite(_sb, f, _time);
+            _art.FloorSprite(_sb, f, _time, _gold);
             if (f.Number == _save.BestFloors + 1 && _save.BestFloors > 0 && !f.Passed)
             {
                 // Where the deepest fall so far ended: a ribbon just above that floor.
@@ -1007,7 +1224,7 @@ public sealed class Game1 : Game
                     _art.Rect(_sb, x, y, 28, 6, Art.Red * 0.85f);
                 }
 
-                _art.Text(_sb, $"YOUR BEST: {_save.BestFloors} FLOORS", new Vector2(C, y - 26), 3.5f, Color.White);
+                _art.Text(_sb, $"YOUR BEST: {_save.BestFloors}", new Vector2(C, y - 22), 3, Color.White);
             }
         }
 
@@ -1055,6 +1272,11 @@ public sealed class Game1 : Game
             _art.ShieldBubble(_sb, new Vector2(_run.MonkeyX, monkeyY), _time);
         }
 
+        if (_run.Fever && !crashed)
+        {
+            FeverRing(new Vector2(_run.MonkeyX, monkeyY), _run.FeverTime / DropRun.FeverSeconds, _run.Tiny ? 80 : 110);
+        }
+
         Layer(0);
         _scenery.DrawFront(_sb, _art);
         if (_run.SlowTime > 0)
@@ -1064,7 +1286,8 @@ public sealed class Game1 : Game
 
         if (_run.Fever && !crashed)
         {
-            _art.Rect(_sb, 0, 0, W, _h, Art.Gold * (0.08f + (0.04f * MathF.Sin(_time * 10))));
+            _art.Rect(_sb, 0, 0, W, _h, Art.Gold * (0.05f + (0.02f * MathF.Sin(_time * 10))));
+            DrawFeverFrame();
         }
 
         DrawPowerTimers();
@@ -1072,19 +1295,24 @@ public sealed class Game1 : Game
         Layer(Lift);
         foreach ((string text, Vector2 at, Color color, float life) in _popups)
         {
-            _art.Text(_sb, text, at, 5, color * Math.Min(1, life * 3));
+            _art.Text(_sb, text, at, 5.5f, color * Math.Min(1, life * 3));
         }
 
         Layer(0);
         if (Screen is Screen.Playing or Screen.Paused or Screen.Crashed)
         {
-            _art.Text(_sb, _run.Score.ToString(), new Vector2(C, 100 + HudTop), 12 * (1 + (_scorePop * 0.35f)), _run.Fever ? Art.Yellow : Color.White);
-            if (_run.Combo > 1)
+            _art.Text(_sb, _run.Score.ToString(), new Vector2(C, 88 + HudTop), 12 * (1 + (_scorePop * 0.35f)), _run.Fever ? Art.Yellow : Color.White);
+            if (_comboLost > 0 && _run.Combo <= 1)
             {
-                _art.Text(_sb, $"BANANA COMBO X{_run.Combo}", new Vector2(C, 180 + HudTop), 4, Art.Yellow);
+                _art.Text(_sb, "COMBO LOST", new Vector2(C, 150 + HudTop), 3.4f, new Color(255, 150, 140) * Math.Min(1, _comboLost * 3));
+            }
+            else if (_run.Combo > 1)
+            {
+                _art.Text(_sb, $"COMBO X{_run.Combo}", new Vector2(C, 150 + HudTop), 3.4f, Art.Yellow);
             }
 
             DrawFeverBar();
+            DrawToast();
         }
 
         if (Screen == Screen.Paused)
@@ -1093,12 +1321,6 @@ public sealed class Game1 : Game
         }
 
         Layer(MenuY);
-        if (_banner > 0)
-        {
-            float pop = Math.Min(1, (2.2f - _banner) * 6);
-            _art.Text(_sb, _bannerText, new Vector2(C, 640), (_bannerText.Contains('\n') ? 10 : 11) * pop, Art.Lime * Math.Min(1, _banner * 3));
-        }
-
         if (Screen == Screen.Ready)
         {
             _art.Text(_sb, "GET\nREADY", new Vector2(C, 660), 15 + MathF.Sin(_time * 6), Art.Lime);
@@ -1106,9 +1328,9 @@ public sealed class Game1 : Game
             _art.Hand(_sb, new Vector2(C + sway, 880));
             _art.Text(_sb, _daily ? $"DAILY DROP {_dailyDay}" : "DRAG TO STEER", new Vector2(C, 1080), 5, _daily ? Art.Yellow : Color.White);
 #if ANDROID
-            _art.Text(_sb, "HOLD DOWN TO DIVE, UP TO BRAKE", new Vector2(C, 1150), 3.5f, Color.White);
+            _art.Text(_sb, "SLIDE YOUR FINGER UP TO BRAKE", new Vector2(C, 1150), 3.5f, Color.White);
 #else
-            _art.Text(_sb, "DOWN / S TO DIVE, UP / W TO BRAKE", new Vector2(C, 1150), 3.5f, Color.White);
+            _art.Text(_sb, "HOLD UP / W TO BRAKE", new Vector2(C, 1150), 3.5f, Color.White);
 #endif
         }
         else if (Screen == Screen.Paused)
@@ -1125,31 +1347,54 @@ public sealed class Game1 : Game
     private void DrawGameOver()
     {
         float drop = 1 - MathF.Pow(1 - Math.Min(1, _stateTime * 3), 3);
-        _art.Text(_sb, "GAME\nOVER", new Vector2(C, MathHelper.Lerp(-200, 260, drop)), 16, Art.Red);
+        _art.Text(_sb, "GAME OVER", new Vector2(C, MathHelper.Lerp(-200, 150, drop)), 12, Art.Red);
 
-        var panel = new Rectangle(50, 450, 668, 400);
+        var panel = new Rectangle(50, 245, 668, 280);
         panel.Offset(0, (int)((1 - drop) * 900));
         _art.Panel(_sb, panel);
         int y = panel.Y;
         int shown = (int)Math.Min(_run.Score, _run.Score * Math.Min(1, _stateTime / 0.8f));
-        _art.Text(_sb, _daily ? "TODAY'S\nBEST" : "BEST\nSCORE", new Vector2(200, y + 90), 6, Art.Navy, false);
-        _art.Text(_sb, (_daily ? _save.DailyBest : _save.Best).ToString(), new Vector2(200, y + 190), 9, Art.Navy, false);
-        _art.Text(_sb, _daily ? "DAILY" : "SCORE", new Vector2(568, y + 108), 6, Art.Navy, false);
-        _art.Text(_sb, shown.ToString(), new Vector2(568, y + 190), 11, Art.Navy, false);
+        _art.Text(_sb, _daily ? "DAILY BEST" : "BEST", new Vector2(200, y + 52), 5, Art.Navy, false);
+        _art.Text(_sb, (_daily ? _save.DailyBest : _save.Best).ToString(), new Vector2(200, y + 125), 9, Art.Navy, false);
+        _art.Text(_sb, _daily ? "DAILY" : "SCORE", new Vector2(568, y + 52), 5, Art.Navy, false);
+        _art.Text(_sb, shown.ToString(), new Vector2(568, y + 125), 11, Art.Navy, false);
         if ((_daily ? _newDailyBest : _newBest) && _time % 0.8f < 0.55f)
         {
-            _art.Text(_sb, "NEW BEST!", new Vector2(C, y + 270), 6, Art.Red, false);
-        }
-        else if (_missionPaid > 0 && _time % 3 < 1.5f)
-        {
-            _art.Text(_sb, $"MISSIONS DONE: +{_missionPaid} BANANAS", new Vector2(C, y + 270), 4, Art.Red, false);
+            _art.Text(_sb, "NEW BEST!", new Vector2(C, y + 198), 5.5f, Art.Red, false);
         }
         else
         {
-            _art.Text(_sb, $"FLOORS {_run.FloorsPassed}   COMBO X{_run.BestCombo}", new Vector2(C, y + 270), 4, Art.Navy, false);
+            _art.Text(_sb, $"FLOORS {_run.FloorsPassed}   COMBO X{_run.BestCombo}", new Vector2(C, y + 198), 4, Art.Navy, false);
         }
 
-        _art.Text(_sb, _globalStatus, new Vector2(C, y + 340), 3.5f, Art.Navy, false);
+        _art.Text(_sb, _globalStatus, new Vector2(C, y + 248), 3.5f, Art.Navy, false);
+
+        var missions = new Rectangle(50, 548, 668, 320);
+        missions.Offset(0, (int)((1 - drop) * 1100));
+        _art.Panel(_sb, missions);
+        string title = _missionPaid > 0 ? $"MISSIONS  +{_missionPaid} BANANAS" : "MISSIONS";
+        _art.Text(_sb, title, new Vector2(C, missions.Y + 42), 4.2f, _missionPaid > 0 ? Art.Red : Art.Navy, false);
+        for (int i = 0; i < _missionRows.Count; i++)
+        {
+            MissionRow row = _missionRows[i];
+            float ry = missions.Y + 108 + (i * 74);
+            float left = missions.X + 30, right = missions.Right - 30;
+            _art.Rect(_sb, left - 10, ry - 30, right - left + 20, 64, Art.Navy * 0.06f);
+
+            // A completed mission shows its reward for a moment, then the new mission in its place.
+            bool swapped = row.Done && row.Next != null && _stateTime > 2.2f;
+            string text = swapped ? row.Next! : row.Text;
+            string status = swapped ? "NEW!" : row.Done ? $"DONE +{row.Reward}" : $"{row.Have}/{row.Need}";
+            Color statusColor = row.Done && !swapped ? new Color(40, 150, 40) : swapped ? Art.Red : Art.Navy;
+            float statusWidth = _art.Measure(status, 3.6f).X;
+            float px = Math.Min(3.4f, 3.4f * (right - left - statusWidth - 24) / Math.Max(1, _art.Measure(text, 3.4f).X));
+            _art.Text(_sb, text, new Vector2(left + (_art.Measure(text, px).X / 2), ry - 6), px, Art.Navy, false);
+            _art.Text(_sb, status, new Vector2(right - (statusWidth / 2), ry - 6), 3.6f, statusColor, false);
+            float progress = swapped ? 0 : row.Done ? 1 : row.Have / (float)Math.Max(1, row.Need);
+            _art.Rect(_sb, left, ry + 18, right - left, 7, Art.Navy * 0.12f);
+            _art.Rect(_sb, left, ry + 18, (right - left) * progress, 7, row.Done ? new Color(80, 190, 60) : Art.Yellow);
+        }
+
         if (drop >= 1)
         {
             Button(AgainButton, "PLAY AGAIN");
@@ -1178,7 +1423,7 @@ public sealed class Game1 : Game
         Button(PlayButton, "", c => _art.PlayIcon(_sb, c));
         Button(ScoresButton, "", c => _art.PodiumIcon(_sb, c));
         Button(DailyButton, "DAILY");
-        Button(MissionsButton, "MISSIONS");
+        Button(HowToButton, "HOW TO PLAY");
         Button(SkinsButton, "SKINS");
         Button(StatsButton, "STATS");
         Button(AboutButton, "ABOUT");
@@ -1319,23 +1564,135 @@ public sealed class Game1 : Game
         Button(BackButton, "MENU");
     }
 
-    private void DrawMissions()
+    // How to play, a page at a time: steering, fever, power-ups, floors, then hazards and missions.
+    private void DrawHowTo()
     {
-        _art.Text(_sb, "MISSIONS", new Vector2(C, 150), 14, Art.Title);
-        var panel = new Rectangle(50, 260, 668, 640);
-        _art.Panel(_sb, panel);
-        _art.Text(_sb, "EACH ONE IN A SINGLE RUN", new Vector2(C, panel.Y + 50), 4, Art.Navy, false);
-        for (int i = 0; i < _save.Missions.Count; i++)
+        string[] titles = ["STEERING", "BANANA FEVER", "POWER-UPS", "FLOORS", "MORE TO KNOW"];
+        _art.Text(_sb, "HOW TO PLAY", new Vector2(C, 70), 4.5f, Color.White);
+        _art.Text(_sb, titles[_page], new Vector2(C, 150), Math.Min(10, 10 * (W - 60) / _art.Measure(titles[_page], 10).X), Art.Title);
+        var panel = new Rectangle(50, 240, 668, 800);
+        switch (_page)
         {
-            Mission mission = _save.Missions[i];
-            var card = new Rectangle(panel.X + 30, panel.Y + 100 + (i * 175), panel.Width - 60, 155);
-            _art.Frame(_sb, card, Color.White, Color.White);
-            _art.Text(_sb, Progress.Describe(mission), new Vector2(card.Center.X, card.Y + 55), 4.2f, Art.Navy, false);
-            _art.Text(_sb, $"REWARD: {Progress.Reward(mission.Tier)} BANANAS", new Vector2(card.Center.X, card.Y + 108), 3.2f, Art.Red, false);
+            case 0:
+                _art.Panel(_sb, panel);
+                float sway = MathF.Sin(_time * 2.4f) * 120;
+                _art.MonkeySprite(_sb, new Vector2(C + sway, 360), MathF.Cos(_time * 2.4f) * 400, _time, 1.1f);
+                _art.Hand(_sb, new Vector2(C + sway, 500));
+#if ANDROID
+                string brake = "SLIDE YOUR FINGER UP A LITTLE\nWHILE STEERING TO BRAKE";
+#else
+                string brake = "HOLD UP OR W TO BRAKE";
+#endif
+                _art.Text(_sb, $"DRAG LEFT AND RIGHT TO STEER\nTHROUGH THE GAPS\n\n{brake}\nTHE BRAKE BAR REFILLS SLOWLY\n\nEACH FLOOR: 1 POINT\nBANANAS: POINTS AND A COMBO\nJUST SCRAPE THROUGH: CLOSE CALL +2",
+                    new Vector2(C, 790), 3.5f, Art.Navy, false);
+                break;
+
+            case 1:
+                _art.Panel(_sb, panel);
+                for (int i = 0; i < 5; i++)
+                {
+                    _art.BananaSprite(_sb, new Vector2(170 + (i * 107), 320), _time + (i * 0.3f), false, 0.9f);
+                }
+
+                var monkey = new Vector2(C, 510);
+                _art.Halo(_sb, monkey, 170 + (MathF.Sin(_time * 16) * 20), Art.Gold * 0.55f);
+                _art.MonkeySprite(_sb, monkey, 0, _time, 1.1f);
+                FeverRing(monkey, 1 - (_time % DropRun.FeverSeconds / DropRun.FeverSeconds), 110);
+                _art.Text(_sb, "GRAB 10 BANANAS IN A ROW\nWITHOUT MISSING ONE\n\nFOR 6 SECONDS YOU SCORE DOUBLE\nAND SMASH THROUGH FLOORS,\nBIRDS AND COCONUTS\n\nTHE GOLD RING IS THE TIME LEFT:\nWHEN IT BLINKS, FEVER ENDS",
+                    new Vector2(C, 830), 3.5f, Art.Navy, false);
+                break;
+
+            case 2:
+                _art.Panel(_sb, panel);
+                for (int i = 0; i < PowerNames.Length; i++)
+                {
+                    float y = 320 + (i * 150);
+                    _art.PowerUpSprite(_sb, new Vector2(150, y), _time + i, i, 0.9f);
+                    Left(PowerNames[i], 235, y - 22);
+                    _art.Text(_sb, PowerHelp[i], new Vector2(235 + (_art.Measure(PowerHelp[i], 3).X / 2), y + 22), 3, Art.Navy * 0.8f, false);
+                }
+
+                break;
+
+            case 3:
+                (FloorKind Kind, string Text)[] floors =
+                [
+                    (FloorKind.Moving, "ARROWS: THE GAP SLIDES, OR SLIDES AND WAITS"),
+                    (FloorKind.Closing, "CLOSING: THE GAP NARROWS AS YOU COME"),
+                    (FloorKind.Bouncy, "BOUNCY: THROWS YOU BACK UP ONCE"),
+                    (FloorKind.TwoGap, "TWO GAPS: THE NARROW ONE HIDES GOLD"),
+                    (FloorKind.Cracked, "CRACKED: BREAKS, BUT SCORES NOTHING"),
+                ];
+                for (int i = 0; i < floors.Length; i++)
+                {
+                    float y = 300 + (i * 160);
+                    _art.Text(_sb, floors[i].Text, new Vector2(C, y - 54), Math.Min(3.6f, 3.6f * (W - 40) / _art.Measure(floors[i].Text, 3.6f).X), Color.White);
+                    _art.FloorSprite(_sb, SampleFloor(floors[i].Kind, y), _time);
+                }
+
+                break;
+
+            default:
+                _art.Panel(_sb, panel);
+                _art.BirdSprite(_sb, new Hazard { Kind = HazardKind.Bird, X = 150, Y = 330, VX = 1 }, _time);
+                Left("BIRDS FLY ACROSS:", 250, 310);
+                Left("DODGE THEM", 250, 352);
+                _art.CoconutSprite(_sb, new Vector2(150, 480), _time);
+                Left("COCONUTS FALL FROM", 250, 460);
+                Left("ABOVE: A RED ! WARNS", 250, 502);
+                _art.Text(_sb, "MISSIONS", new Vector2(C, 610), 5, Art.Red, false);
+                _art.Text(_sb, "EVERY RUN CAN COMPLETE MISSIONS\nTHEIR BANANAS UNLOCK SKINS\nSEE THEM AFTER EACH RUN", new Vector2(C, 700), 3.4f, Art.Navy, false);
+                _art.Text(_sb, "DAILY DROP", new Vector2(C, 830), 5, Art.Red, false);
+                _art.Text(_sb, "THE SAME FALL FOR EVERYONE\nA NEW ONE EVERY DAY", new Vector2(C, 905), 3.4f, Art.Navy, false);
+                break;
         }
 
-        _art.Text(_sb, $"MISSIONS DONE: {_save.MissionsDone}\nBANANAS EARNED: {Progress.Bank(_save)}", new Vector2(C, 990), 4, Color.White);
+        for (int i = 0; i < HowToPages; i++)
+        {
+            _art.Disc(_sb, new Vector2(C - ((HowToPages - 1) * 18) + (i * 36), 1072), i == _page ? 11 : 7, i == _page ? Color.White : Color.White * 0.45f);
+        }
+
+        if (_page > 0)
+        {
+            Button(PrevButton, "<");
+        }
+
+        if (_page < HowToPages - 1)
+        {
+            Button(NextButton, ">");
+        }
+
         Button(BackButton, "MENU");
+    }
+
+    // An example floor for the floors page, animated where its kind moves.
+    private Floor SampleFloor(FloorKind kind, float y)
+    {
+        var floor = new Floor { Kind = kind, Y = y, Number = (int)kind, GapCenter = 560, GapWidth = 190 };
+        switch (kind)
+        {
+            case FloorKind.Moving:
+                floor.DriftAmplitude = 120;
+                floor.DriftPhase = _time * 1.6f;
+                floor.GapCenter = C + (MathF.Sin(floor.DriftPhase) * 120);
+                break;
+            case FloorKind.Closing:
+                floor.GapCenter = C;
+                floor.GapWidth = 150 + (80 * (0.5f + (0.5f * MathF.Cos(_time * 2))));
+                break;
+            case FloorKind.TwoGap:
+                floor.SideCenter = 190;
+                floor.SideWidth = 120;
+                break;
+            case FloorKind.Cracked:
+                floor.SideCenter = 220;
+                floor.SideWidth = 220;
+                break;
+        }
+
+        floor.BaseCenter = floor.GapCenter;
+        floor.BaseWidth = floor.GapWidth;
+        return floor;
     }
 
     private void DrawStats()
@@ -1358,7 +1715,6 @@ public sealed class Game1 : Game
             ("CLOSE CALLS", $"{_save.CloseCalls}"),
             ("POWER-UPS", $"{_save.PowerUps}"),
             ("FLOORS SMASHED", $"{_save.Smashes}"),
-            ("DIVE BONUSES", $"{_save.DiveFloors}"),
             ("BANANA FEVERS", $"{_save.Fevers}"),
             ("MISSIONS DONE", $"{_save.MissionsDone}"),
         ];
@@ -1409,4 +1765,9 @@ public sealed class Game1 : Game
         }
     }
 
+    // Shown on the game over screen: what each mission asked, how far the run got, and the
+    // mission that replaced it if it was done.
+    private sealed record MissionRow(string Text, int Have, int Need, bool Done, int Reward, string? Next);
+
+    private sealed record Toast(string Title, string Detail, Color Color, float Seconds, bool Major);
 }

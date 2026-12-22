@@ -135,7 +135,7 @@ like any other run.
 | Script injection or junk names | Names must match `^[A-Za-z0-9_-][A-Za-z0-9 _-]{0,15}$`. The game only draws ASCII text anyway. |
 | Taking over another player's entry | Player ids are random 128-bit secrets. They are never returned in responses and stored only as hashes. |
 | Spam and quota draining | Per-IP rate limits (12 writes and 60 reads a minute), a 5-second throttle per player, and a 1 KB body limit |
-| Impossible scores | A score must be a whole number from 1 to 100,000, and at most 50 + 60 × the run's seconds. A run lasts under a day. Banana fever, diving and banana rain allow short bursts of much faster scoring, so the limit is looser than before. |
+| Impossible scores | A score must be a whole number from 1 to 100,000, and at most 50 + 60 × the run's seconds. A run lasts under a day. Banana fever and banana frenzy allow short bursts of much faster scoring, so the limit is looser than before. |
 | Leaking details through errors | Errors are logged in Cloudflare and the client only sees `internal error`. |
 | Use from other websites | No CORS headers are sent, so browsers block other sites' pages from reading the API. Responses also send `nosniff` and `no-store`. |
 | Surprise bills | The Workers free plan can't charge you. If the daily limits run out, requests fail until the next day. |

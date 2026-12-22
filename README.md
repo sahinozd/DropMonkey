@@ -25,21 +25,24 @@ controls and a working world scoreboard.
 
 ## Play
 
-- Steer the diving monkey through the gap in every rising floor. Each floor is one point.
+- Steer the falling monkey through the gap in every rising floor. Each floor is one point.
 - Grab bananas between floors. Each banana in a row adds to your **combo** (up to +5 a banana),
   but missing one resets it. Golden bananas are worth three.
 - Ten bananas in a row start **banana fever**: double points, and you smash through
   anything for six seconds.
-- **Dive** to fall faster for a bonus point a floor, or **brake** while the brake lasts.
+- **Brake** to line up a tricky gap, while the brake lasts.
 - The fall speeds up and gaps narrow. Deeper down, floors **slide**, **stop and go**,
   **close in**, **bounce** you back, **crumble**, or hide a narrow **second gap** with a
   golden banana. Watch out for **birds** and falling **coconuts**.
-- Power-ups: shield, banana magnet, slow motion, **tiny monkey** and **banana rain**.
+- Power-ups: shield, banana magnet, slow motion, **tiny monkey** and **banana frenzy**.
 - The sky turns from day to sunset to a starry night the deeper you fall, and the four
   zones repeat for as long as you last.
-- Three **missions** at a time pay bananas, and bananas unlock six **helmet skins**.
+- Three **missions** at a time, shown after every run, pay bananas, and bananas unlock
+  six **helmet skins**.
   The **stats** screen keeps your lifetime totals, and a red ribbon marks your deepest fall.
 - The **daily drop** is the same fall for everyone each day, with its own board.
+- **How to play** on the menu explains steering, fever, power-ups, floors and hazards, and
+  short tips appear the first time you meet each one.
 - Your best score is kept on the device. The **world top 100** is shared online.
 
 ## Controls
@@ -47,7 +50,7 @@ controls and a working world scoreboard.
 | Action | Windows | Touch |
 | --- | --- | --- |
 | Steer | Drag with the mouse, or Left/Right, A/D | Drag anywhere |
-| Dive / brake | Down/S, Up/W | Hold the finger below / above where it touched down |
+| Brake | Up/W | Slide the finger up a little from where it touched down |
 | Start / play again | Enter or Space | Tap |
 | Pause / back | Escape | System Back |
 

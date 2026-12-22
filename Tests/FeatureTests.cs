@@ -139,20 +139,19 @@ public class RunMechanicsTests
         run.Floors.First(f => f.Y + DropRun.FloorThickness > DropRun.MonkeyY - DropRun.HitHalfHeight);
 
     [Fact]
-    public void DivingFallsFasterAndScoresABonusAFloor()
+    public void TheFallKeepsItsPaceInAFeverAndThereIsNoDive()
     {
-        var run = new DropRun(1);
-        for (int i = 0; i < 600 && run.FloorsPassed < 3 && !run.IsOver; i++)
+        var run = new DropRun(2) { Throttle = 1 };
+        run.Bananas.Clear();
+        for (int i = 0; i < DropRun.FeverCombo; i++)
         {
-            run.Throttle = 1;
-            run.TargetX = NextFloor(run).GapCenter;
+            run.Bananas.Add(new Banana { X = run.MonkeyX, Y = DropRun.MonkeyY + 5 });
             run.Update(Step);
         }
 
-        Assert.False(run.IsOver);
-        Assert.True(run.Pace > run.Speed * 1.4f);
-        Assert.True(run.DiveFloors >= 2);
-        Assert.True(run.Score >= run.FloorsPassed + run.DiveFloors);
+        Assert.True(run.Fever);
+        Assert.False(run.Braking);
+        Assert.Equal(run.Speed, run.Pace, 0.01f);
     }
 
     [Fact]
@@ -312,12 +311,25 @@ public class ProgressTests
     }
 
     [Fact]
-    public void ANewPlayerStartsWithFloorsBananasAndDiving()
+    public void ANewPlayerStartsWithFloorsBananasAndPowerUps()
     {
         var save = new SaveData();
         Progress.FillMissions(save, new Random(1));
-        Assert.Equal([MissionKind.Floors, MissionKind.Bananas, MissionKind.Dive], save.Missions.Select(m => m.Kind));
+        Assert.Equal([MissionKind.Floors, MissionKind.Bananas, MissionKind.PowerUps], save.Missions.Select(m => m.Kind));
         Assert.All(save.Missions, m => Assert.Equal(0, m.Tier));
+    }
+
+    [Fact]
+    public void ARetiredDiveMissionIsReplaced()
+    {
+        var save = new SaveData { MissionsDone = 3 };
+        save.Missions.Add(new Mission { Kind = MissionKind.Dive, Tier = 2 });
+        for (int seed = 0; seed < 20; seed++)
+        {
+            Progress.FillMissions(save, new Random(seed));
+            Assert.Equal(Progress.MissionSlots, save.Missions.Count);
+            Assert.DoesNotContain(save.Missions, m => m.Kind == MissionKind.Dive);
+        }
     }
 
     [Fact]
@@ -369,7 +381,7 @@ public class ProgressTests
     [Fact]
     public void MissionTargetsKeepGrowing()
     {
-        foreach (MissionKind kind in Enum.GetValues<MissionKind>())
+        foreach (MissionKind kind in Enum.GetValues<MissionKind>().Where(Progress.Active))
         {
             for (int tier = 0; tier < 12; tier++)
             {
