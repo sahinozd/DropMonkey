@@ -92,11 +92,12 @@ jobs:
 
       # A tag such as v1.4.0 becomes version 1.4.0. The version code grows with every run
       # and starts above the one in Resources/Identity.props, so each build installs over the last.
+      # It starts at 200 because Google Play has already used codes up to 118.
       - name: Choose the version
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; else version="2.0"; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((200 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       # Releases are signed with the keystore in the repository secrets, so players can update
       # without reinstalling. Without those secrets the build falls back to a throwaway debug key.
@@ -121,7 +122,9 @@ jobs:
           -p:ApplicationDisplayVersion=$VERSION -p:ApplicationVersion=$VERSION_CODE $SIGNING
 
       - name: Name the APK
-        run: cp Platforms/Android/bin/Release/net11.0-android/com.SahinOzdemir.DropMonkey-Signed.apk DropMonkey-android.apk
+        run: |
+          cp Platforms/Android/bin/Release/net11.0-android/com.SahinOzdemir.DropMonkey-Signed.apk DropMonkey-android.apk
+          cp Platforms/Android/bin/Release/net11.0-android/com.SahinOzdemir.DropMonkey-Signed.apk unrotated.apk
 
       # The original app was signed with an older key. Re-sign with key rotation: the release key
       # signs (APK Signature Scheme v3) together with a proof that the original key hands over to
@@ -150,6 +153,10 @@ jobs:
             --next-signer --ks "$new" --ks-key-alias "$NEW_KEY_ALIAS" --ks-pass env:NEW_PW --key-pass env:NEW_PW \
             --lineage "$RUNNER_TEMP/lineage" --rotation-min-sdk-version 28 --out rotated.apk DropMonkey-android.apk
           mv rotated.apk DropMonkey-android.apk
+          # Google Play knows only the original key, so its copy carries that signature alone
+          apksigner sign --ks "$old" --ks-key-alias "$OLD_KEY_ALIAS" --ks-pass env:OLD_PW --key-pass env:OLD_PW \
+            --out DropMonkey-googleplay.apk unrotated.apk
+          apksigner verify --print-certs DropMonkey-googleplay.apk | grep -E 'DN:'
           rm -f "$old"
           apksigner verify --print-certs DropMonkey-android.apk | grep -E 'v2 scheme|v3 scheme|DN:'
 
@@ -157,7 +164,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: DropMonkey-android
-          path: DropMonkey-android.apk
+          path: |
+            DropMonkey-android.apk
+            DropMonkey-googleplay.apk
 
   scoreboard:
     name: Scoreboard server
@@ -205,5 +214,6 @@ jobs:
           files: |
             DropMonkey-win-x64.zip
             DropMonkey-android.apk
+            DropMonkey-googleplay.apk
             DropMonkey-win-x64.msix
           generate_release_notes: true
