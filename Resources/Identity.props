@@ -20,10 +20,10 @@
     <ApplicationId>com.SahinOzdemir.DropMonkey</ApplicationId>
 
     <!-- Build number, incremented every store submission. Android versionCode. -->
-    <ApplicationVersion>13</ApplicationVersion>
+    <ApplicationVersion>14</ApplicationVersion>
 
     <!-- Public version string players see. Android versionName. -->
-    <ApplicationDisplayVersion>2.2</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>2.3</ApplicationDisplayVersion>
 
     <!-- Author and copyright, shown in Windows file properties and the in-game About screen. -->
     <Authors>Sahin Ozdemir</Authors>
