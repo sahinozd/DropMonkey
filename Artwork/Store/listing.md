@@ -1,7 +1,9 @@
 # Store Listing (English)
 
 Copy these texts into Microsoft Partner Center and Google Play Console. The screenshots in this
-folder are 1080×1800, which both stores accept.
+folder are 1080×1800, for the Microsoft Store. Google Play needs 9:16 phone screenshots: use the
+1080×1920 ones in [GooglePlay](GooglePlay), with its 1024×500 feature graphic. The game exports all of
+them (`--export-artwork`).
 
 ## Product Name
 

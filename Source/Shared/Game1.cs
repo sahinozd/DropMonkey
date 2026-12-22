@@ -929,10 +929,17 @@ public sealed class Game1 : Game
         _stateTime = 0;
     }
 
+    /// <summary>The screen height used while exporting artwork: 1280 by default, taller for
+    /// screenshots in a taller shape.</summary>
+    internal int ExportHeight { get; set; } = H;
+
+    /// <summary>Applies <see cref="ExportHeight"/> before drawing an exported screenshot.</summary>
+    internal void ApplyViewport() => UpdateViewport();
+
     private void UpdateViewport()
     {
         Rectangle b = GraphicsDevice.PresentationParameters.Bounds;
-        int height = ExportDirectory != null || b.Width <= 0 ? H : Math.Clamp((int)MathF.Round(W * b.Height / (float)b.Width), H, (int)DropRun.MaxHeight);
+        int height = ExportDirectory != null ? ExportHeight : b.Width <= 0 ? H : Math.Clamp((int)MathF.Round(W * b.Height / (float)b.Width), H, (int)DropRun.MaxHeight);
         if (height != _h)
         {
             _h = height;

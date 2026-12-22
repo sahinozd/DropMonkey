@@ -53,7 +53,8 @@ internal static class ArtworkExporter
 
         WriteIco(ico, [16, 32, 48, 256], Path.Combine(root, "Resources", "Icon.ico"));
 
-        foreach ((string name, Screen screen, int frames) in new[] { ("menu", Screen.Menu, 0), ("play", Screen.Playing, 900), ("gameover", Screen.GameOver, 1500), ("about", Screen.About, 0) })
+        (string Name, Screen Screen, int Frames)[] shots = [("menu", Screen.Menu, 0), ("play", Screen.Playing, 900), ("gameover", Screen.GameOver, 1500), ("about", Screen.About, 0)];
+        foreach ((string name, Screen screen, int frames) in shots)
         {
             game.PrepareDemo(screen, frames);
             game.DrawScene();
@@ -61,12 +62,44 @@ internal static class ArtworkExporter
             using RenderTarget2D small = Render(device, sb, 384, 640, 768, s => s.Draw(game.SceneTarget, Vector2.Zero, Color.White));
             small.SaveAsPng(file, 384, 640);
 
-            // Store screenshots: Microsoft Store needs 1366 pixels on the long side, Google Play 1080 wide.
+            // Microsoft Store screenshots: it needs at least 1366 pixels on the long side.
             Directory.CreateDirectory(Path.Combine(root, "Artwork", "Store"));
             using var storeFile = File.Create(Path.Combine(root, "Artwork", "Store", $"{name}.png"));
             using RenderTarget2D large = Render(device, sb, 1080, 1800, 768, s => s.Draw(game.SceneTarget, Vector2.Zero, Color.White));
             large.SaveAsPng(storeFile, 1080, 1800);
         }
+
+        // Google Play wants 9:16 phone screenshots: the same screens on a taller phone (768x1366).
+        string play = Path.Combine(root, "Artwork", "Store", "GooglePlay");
+        Directory.CreateDirectory(play);
+        game.ExportHeight = 1366;
+        game.ApplyViewport();
+        foreach ((string name, Screen screen, int frames) in shots)
+        {
+            game.PrepareDemo(screen, frames);
+            game.DrawScene();
+            using var file = File.Create(Path.Combine(play, $"{name}.png"));
+            using RenderTarget2D tall = Render(device, sb, 1080, 1920, 768, s => s.Draw(game.SceneTarget, Vector2.Zero, Color.White));
+            tall.SaveAsPng(file, 1080, 1920);
+        }
+
+        game.ExportHeight = 1280;
+        game.ApplyViewport();
+
+        // The Google Play feature graphic, 1024x500: the logo beside the monkey and bananas.
+        Save(device, sb, 1024, 1024, s =>
+        {
+            art.VerticalGradient(s, new Rectangle(0, 0, 1024, 500), Art.Sky, new Color(110, 180, 250));
+            art.Halo(s, new Vector2(780, 250), 340, Color.White * 0.45f);
+            s.Draw(art.CloudLarge, new Vector2(-80, 330), null, Color.White, 0, Vector2.Zero, 0.9f, SpriteEffects.None, 0);
+            s.Draw(art.CloudSmall, new Vector2(820, 20), null, Color.White * 0.9f, 0, Vector2.Zero, 0.7f, SpriteEffects.None, 0);
+            float logo = 360f / art.Logo.Height;
+            s.Draw(art.Logo, new Vector2(335, 250), null, Color.White, -0.04f, new Vector2(art.Logo.Width, art.Logo.Height) / 2, logo, SpriteEffects.None, 0);
+            art.BananaSprite(s, new Vector2(620, 110), 0.2f, false, 1.1f);
+            art.BananaSprite(s, new Vector2(950, 380), 0.6f, true, 1.3f);
+            art.BananaSprite(s, new Vector2(640, 410), 1.1f, false, 0.9f);
+            art.MonkeySprite(s, new Vector2(790, 250), 0, 0.2f, 2.4f, -0.15f);
+        }, Path.Combine(play, "feature-graphic.png"), 500);
 
         device.SetRenderTarget(null);
     }
